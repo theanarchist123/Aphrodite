@@ -647,3 +647,195 @@ class HiringRepository:
         if len(items) > limit and items[limit - 1].stages:
             next_cursor = items[limit - 1].stages[0].created_at
         return items[:limit], next_cursor
+
+    async def get_other_candidates_good_embeddings(
+        self, exclude_candidate_id: str, modality: str
+    ) -> list[dict[str, Any]]:
+        rows = await (
+            await self.conn.execute(
+                """
+                SELECT e.candidate_id, e.stage_id, e.modality, e.vector_blob
+                FROM embeddings e
+                WHERE e.candidate_id != ?
+                  AND e.modality = ?
+                  AND e.quality = 'good'
+                  AND length(e.vector_blob) > 0
+                """,
+                (exclude_candidate_id, modality),
+            )
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    async def create_doppelganger_alert(
+        self,
+        *,
+        candidate_a_id: str,
+        stage_a_id: str,
+        candidate_b_id: str,
+        stage_b_id: str,
+        modality: str,
+        similarity: float,
+    ) -> str | None:
+        existing = await (
+            await self.conn.execute(
+                """
+                SELECT id FROM doppelganger_alerts
+                WHERE modality = ?
+                  AND status != 'dismissed'
+                  AND (
+                    (candidate_a_id = ? AND candidate_b_id = ?)
+                    OR (candidate_a_id = ? AND candidate_b_id = ?)
+                  )
+                LIMIT 1
+                """,
+                (
+                    modality,
+                    candidate_a_id,
+                    candidate_b_id,
+                    candidate_b_id,
+                    candidate_a_id,
+                ),
+            )
+        ).fetchone()
+        if existing:
+            return None
+
+        alert_id = f"al-{str(ULID()).lower()}"
+        now = utc_now_iso()
+        await self.conn.execute(
+            """
+            INSERT INTO doppelganger_alerts (
+                id, candidate_a_id, stage_a_id, candidate_b_id, stage_b_id,
+                modality, similarity, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)
+            """,
+            (
+                alert_id,
+                candidate_a_id,
+                stage_a_id,
+                candidate_b_id,
+                stage_b_id,
+                modality,
+                round(similarity, 4),
+                now,
+            ),
+        )
+        await self.log_audit(
+            candidate_a_id,
+            "system",
+            "doppelganger_alert_created",
+            {"alert_id": alert_id, "other_candidate_id": candidate_b_id, "modality": modality},
+        )
+        await self.log_audit(
+            candidate_b_id,
+            "system",
+            "doppelganger_alert_created",
+            {"alert_id": alert_id, "other_candidate_id": candidate_a_id, "modality": modality},
+        )
+        return alert_id
+
+    async def list_alerts_with_nodes(
+        self,
+    ) -> tuple[list[DoppelgangerAlertRecord], list[dict[str, str]]]:
+        arows = await (
+            await self.conn.execute(
+                """
+                SELECT a.*, ca.ref AS ref_a, ca.display_name AS name_a, ca.role AS role_a,
+                       cb.ref AS ref_b, cb.display_name AS name_b, cb.role AS role_b
+                FROM doppelganger_alerts a
+                LEFT JOIN candidates ca ON ca.id = a.candidate_a_id
+                LEFT JOIN candidates cb ON cb.id = a.candidate_b_id
+                ORDER BY a.created_at DESC
+                """
+            )
+        ).fetchall()
+
+        alerts: list[DoppelgangerAlertRecord] = []
+        nodes_map: dict[str, dict[str, str]] = {}
+        for ar in arows:
+            cid_a = ar["candidate_a_id"]
+            cid_b = ar["candidate_b_id"]
+            nodes_map[cid_a] = {
+                "id": cid_a,
+                "ref": ar["ref_a"] or "CAN-?",
+                "display_name": ar["name_a"] or "Candidate A",
+                "role": ar["role_a"] or "",
+            }
+            nodes_map[cid_b] = {
+                "id": cid_b,
+                "ref": ar["ref_b"] or "CAN-?",
+                "display_name": ar["name_b"] or "Candidate B",
+                "role": ar["role_b"] or "",
+            }
+            alerts.append(
+                DoppelgangerAlertRecord(
+                    id=ar["id"],
+                    stage=ar["stage_a_id"],
+                    source_candidate_id=cid_a,
+                    source_ref=ar["ref_a"] or "CAN-?",
+                    source_name=ar["name_a"],
+                    other_candidate_id=cid_b,
+                    other_ref=ar["ref_b"] or "CAN-?",
+                    other_name=ar["name_b"],
+                    other_stage_id=ar["stage_b_id"],
+                    modality=ar["modality"],
+                    similarity=float(ar["similarity"]),
+                    status=ar["status"],
+                    note=ar["note"],
+                    created_at=ar["created_at"],
+                )
+            )
+        return alerts, list(nodes_map.values())
+
+    async def review_alert(
+        self,
+        *,
+        alert_id: str,
+        status: str,
+        note: str,
+    ) -> DoppelgangerAlertRecord | None:
+        row = await (
+            await self.conn.execute(
+                "SELECT * FROM doppelganger_alerts WHERE id = ?", (alert_id,)
+            )
+        ).fetchone()
+        if not row:
+            return None
+        now = utc_now_iso()
+        await self.conn.execute(
+            """
+            UPDATE doppelganger_alerts
+            SET status = ?, note = ?, reviewed_at = ?
+            WHERE id = ?
+            """,
+            (status, note.strip(), now, alert_id),
+        )
+        action = f"alert_{status}"
+        await self.log_audit(
+            row["candidate_a_id"], "recruiter", action, {"alert_id": alert_id, "note": note}
+        )
+        await self.log_audit(
+            row["candidate_b_id"], "recruiter", action, {"alert_id": alert_id, "note": note}
+        )
+        await self.recompute_candidate_status(row["candidate_a_id"])
+        await self.recompute_candidate_status(row["candidate_b_id"])
+
+        ref_b = await (
+            await self.conn.execute(
+                "SELECT ref, display_name FROM candidates WHERE id = ?",
+                (row["candidate_b_id"],),
+            )
+        ).fetchone()
+        return DoppelgangerAlertRecord(
+            id=row["id"],
+            stage=row["stage_a_id"],
+            other_candidate_id=row["candidate_b_id"],
+            other_ref=ref_b["ref"] if ref_b else "CAN-?",
+            other_name=ref_b["display_name"] if ref_b else None,
+            other_stage_id=row["stage_b_id"],
+            modality=row["modality"],
+            similarity=float(row["similarity"]),
+            status=status,  # type: ignore[arg-type]
+            note=note.strip(),
+            created_at=row["created_at"],
+        )

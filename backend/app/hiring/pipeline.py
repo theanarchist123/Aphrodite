@@ -13,7 +13,7 @@ from app.hiring.embeddings import (
     pack_vector,
     unpack_vector,
 )
-from app.hiring.matching import compare_modality_vectors
+from app.hiring.matching import compare_modality_vectors, cosine_similarity
 from app.hiring.repository import HiringRepository
 from app.hiring.schemas import (
     FaceQualityReport,
@@ -291,6 +291,54 @@ async def process_hiring_stage(
         hiring_repo=hiring_repo,
         settings=settings,
     )
+    await check_cross_candidate_doppelgangers(
+        candidate_id=candidate_id,
+        stage_id=stage_id,
+        face_vec=face_res.vector if (face_res and face_res.quality.status == "good") else None,
+        voice_vec=(
+            voice_res.candidate_vector
+            if (voice_res and voice_res.quality.status == "good")
+            else None
+        ),
+        hiring_repo=hiring_repo,
+        settings=settings,
+    )
+
+
+async def check_cross_candidate_doppelgangers(
+    *,
+    candidate_id: str,
+    stage_id: str,
+    face_vec: Any,
+    voice_vec: Any,
+    hiring_repo: HiringRepository,
+    settings: Settings,
+) -> None:
+    """Compare high-quality embeddings against other candidates in the DB."""
+    t_cfg = settings.hiring_config.get("thresholds", {})
+    thresh = float(t_cfg.get("doppelganger", 0.82))
+
+    for mod, vec in (("face", face_vec), ("voice", voice_vec)):
+        if vec is None:
+            continue
+        others = await hiring_repo.get_other_candidates_good_embeddings(candidate_id, mod)
+        for other in others:
+            other_vec = unpack_vector(other["vector_blob"])
+            if other_vec.size == 0 or other_vec.shape != vec.shape:
+                continue
+            sim = cosine_similarity(vec, other_vec)
+            if sim >= thresh:
+                created = await hiring_repo.create_doppelganger_alert(
+                    candidate_a_id=candidate_id,
+                    stage_a_id=stage_id,
+                    candidate_b_id=other["candidate_id"],
+                    stage_b_id=other["stage_id"],
+                    modality=mod,
+                    similarity=sim,
+                )
+                if created:
+                    await hiring_repo.recompute_candidate_status(candidate_id)
+                    await hiring_repo.recompute_candidate_status(other["candidate_id"])
 
 
 async def override_stage_speaker_cluster(

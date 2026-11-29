@@ -92,5 +92,15 @@ export const handlers = [
     }),
   ),
 
+  http.patch('/api/alerts/:id', async ({ params, request }) => {
+    const body = (await request.json()) as { status: 'dismissed' | 'confirmed'; note: string }
+    const base = SAMPLE_ALERTS.find((a) => a.id === params.id) ?? SAMPLE_ALERTS[0]
+    return HttpResponse.json({
+      ...base,
+      status: body.status,
+      note: body.note,
+    })
+  }),
+
   http.get('/api/hiring/stats', () => HttpResponse.json(SAMPLE_HIRING_STATS)),
 ]

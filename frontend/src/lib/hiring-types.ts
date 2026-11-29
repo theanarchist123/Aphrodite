@@ -78,6 +78,9 @@ export interface HiringStageRecord {
 export interface DoppelgangerAlertRecord {
   id: string
   stage: string
+  source_candidate_id?: string | null
+  source_ref?: string | null
+  source_name?: string | null
   other_candidate_id: string
   other_ref: string
   other_name?: string | null

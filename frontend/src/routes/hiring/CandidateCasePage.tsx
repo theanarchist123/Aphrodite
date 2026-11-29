@@ -235,6 +235,42 @@ export function CandidateCasePage() {
         />
       </Panel>
 
+      {/* Doppelganger Alerts Banner */}
+      {c.doppelgangers.length > 0 && (
+        <Panel
+          title="Linked-Profile Constellation"
+          note={`${c.doppelgangers.length} cross-application link${c.doppelgangers.length === 1 ? '' : 's'}`}
+          right={
+            <Link to="/hiring/alerts" className="aph-btn text-xs">
+              Open Constellation & Review
+            </Link>
+          }
+        >
+          <div className="flex flex-col gap-2">
+            {c.doppelgangers.map((d) => (
+              <div
+                key={d.id}
+                className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"
+              >
+                <div>
+                  Matches{' '}
+                  <Link
+                    to={`/hiring/c/${encodeURIComponent(d.other_candidate_id)}`}
+                    className="text-[var(--accent)] hover:underline font-medium"
+                  >
+                    {d.other_name ?? d.other_ref} ({d.other_ref})
+                  </Link>{' '}
+                  on {d.modality} ({Math.round(d.similarity * 100)}%)
+                </div>
+                <span className="font-mono text-xs uppercase text-[var(--ink-2)]">
+                  {d.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+
       {/* Findings (if any) */}
       {c.findings.length > 0 && (
         <Panel title="Cited Signals" note="Human review required — zero auto-rejection">

@@ -85,6 +85,9 @@ class HiringStageRecord(BaseModel):
 class DoppelgangerAlertRecord(BaseModel):
     id: str
     stage: str
+    source_candidate_id: str | None = None
+    source_ref: str | None = None
+    source_name: str | None = None
     other_candidate_id: str
     other_ref: str
     other_name: str | None = None

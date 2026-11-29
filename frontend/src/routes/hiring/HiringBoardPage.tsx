@@ -40,6 +40,9 @@ export function HiringBoardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/hiring/alerts" className="aph-btn">
+            Linked Alerts
+          </Link>
           <Link to="/hiring/compare" className="aph-btn">
             Quick Mirror Compare
           </Link>

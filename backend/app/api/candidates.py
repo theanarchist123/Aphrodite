@@ -12,12 +12,14 @@ from app.hiring.embeddings import unpack_vector
 from app.hiring.matching import compare_modality_vectors
 from app.hiring.pipeline import override_stage_speaker_cluster
 from app.hiring.schemas import (
+    AlertReviewRequest,
     CandidateCase,
     CandidateCreateRequest,
     CandidateStatus,
     CompareResult,
     CompareSideSummary,
     ConsentCreateRequest,
+    DoppelgangerAlertRecord,
     HiringStageKind,
     SpeakerOverrideRequest,
 )
@@ -430,6 +432,42 @@ async def patch_referee_verify(
             code="stage_not_found",
             message="Stage not found for this candidate.",
             hint="Select a valid reference stage.",
+            status_code=404,
+        )
+    return updated
+
+
+@router.get("/alerts")
+async def list_doppelganger_alerts(request: Request):
+    hiring_repo = request.app.state.hiring_repo
+    alerts, nodes = await hiring_repo.list_alerts_with_nodes()
+    return {"alerts": [a.model_dump() for a in alerts], "nodes": nodes}
+
+
+@router.patch("/alerts/{alert_id}", response_model=DoppelgangerAlertRecord)
+async def review_doppelganger_alert(
+    request: Request,
+    alert_id: str,
+    body: AlertReviewRequest,
+):
+    if not body.note.strip():
+        raise AppError(
+            code="note_required",
+            message="A review note is required to confirm or dismiss a linked alert.",
+            hint="Explain why these applications match or differ.",
+            status_code=400,
+        )
+    hiring_repo = request.app.state.hiring_repo
+    updated = await hiring_repo.review_alert(
+        alert_id=alert_id,
+        status=body.status,
+        note=body.note,
+    )
+    if updated is None:
+        raise AppError(
+            code="alert_not_found",
+            message="Linked-profile alert not found.",
+            hint="Refresh the Alerts Constellation.",
             status_code=404,
         )
     return updated

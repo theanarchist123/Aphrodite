@@ -312,12 +312,20 @@ export function CandidateCasePage() {
                 </div>
                 <div>
                   Detectors:{' '}
-                  {activeStage.detectors.some((d) => d.flagged)
-                    ? activeStage.detectors
+                  {activeStage.detectors.some((d) => d.flagged) ? (
+                    <span className="text-[var(--crit)]">
+                      {activeStage.detectors
                         .filter((d) => d.flagged)
-                        .map((d) => d.id)
-                        .join(', ')
-                    : 'none flagged'}
+                        .map((d) =>
+                          d.score !== null && d.score !== undefined
+                            ? `${d.id} (${Math.round(d.score * 100)}%)`
+                            : d.id,
+                        )
+                        .join(', ')}
+                    </span>
+                  ) : (
+                    'none flagged'
+                  )}
                 </div>
               </div>
 

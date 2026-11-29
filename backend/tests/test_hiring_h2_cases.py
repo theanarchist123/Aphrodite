@@ -186,3 +186,105 @@ def test_candidate_case_pipeline_consistent_and_mismatch(tmp_path, monkeypatch):
         )
         assert cmp_res.status_code == 200
         assert cmp_res.json()["overall_band"] == "mismatch"
+
+
+def test_video_stage_and_detector_raw_score_and_incomplete_never_consistent(
+    tmp_path, monkeypatch
+):
+    import cv2
+    import numpy as np
+
+    from app.detectors.faces import FaceExtraction
+    from app.hiring.candidate_fusion import evaluate_candidate_case
+    from app.hiring.schemas import HiringStageRecord, StageLinkComparison
+    from app.schemas import DetectorScore, FaceReport
+
+    # 1. Incomplete links (e.g. 2 stages with only unavailable links) must NOT say CONSISTENT
+    st_a = HiringStageRecord(
+        id="a", kind="interview", label="R1", created_at="2026-01-01T00:00:00Z"
+    )
+    st_b = HiringStageRecord(
+        id="b", kind="interview", label="R2", created_at="2026-01-01T00:01:00Z"
+    )
+    statuses, headline, _, _ = evaluate_candidate_case(
+        [st_a, st_b],
+        [StageLinkComparison(a="a", b="b")],
+        [],
+    )
+    assert statuses == ["NEEDS_REVIEW"]
+    assert "consistent" not in headline.lower()
+
+    # 2. Real MP4 video stage with flagged DetectorScore(raw_score=0.999)
+    monkeypatch.setattr(
+        "app.hiring.embeddings._count_faces_and_frontal",
+        lambda _img, _lm: (1, True),
+    )
+    monkeypatch.setattr(
+        "app.hiring.embeddings.extract_primary_face",
+        lambda img, landmarker=None: FaceExtraction(
+            face_found=True,
+            crop_image=img.convert("RGB"),
+            face_box=(55, 40, 150, 180),
+            crop_box=(30, 20, 230, 240),
+        ),
+    )
+    monkeypatch.setattr(
+        "app.pipeline.orchestrator.analyze_video_frames",
+        lambda *_a, **_kw: FaceReport(
+            status="ok",
+            score=0.999,
+            detectors=[
+                DetectorScore(
+                    id="detector-genai",
+                    name="AI-image examiner",
+                    looks_for="Images made by modern AI generators",
+                    raw_score=0.999,
+                    threshold=0.90,
+                    flagged=True,
+                )
+            ],
+        ),
+    )
+
+    mp4_path = tmp_path / "ai_clip.mp4"
+    writer = cv2.VideoWriter(
+        str(mp4_path), cv2.VideoWriter_fourcc(*"mp4v"), 5.0, (260, 260)
+    )
+    frame_rgb = np.array(
+        Image.open(io.BytesIO(_portrait_bytes((100, 120, 230), (20, 20, 40)))).convert("RGB")
+    )
+    frame_bgr = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2BGR)
+    for _ in range(10):
+        writer.write(frame_bgr)
+    writer.release()
+
+    cfg = {
+        "scans_dir": str(tmp_path / "scans"),
+        "test_data_dir": str(tmp_path / "test_data"),
+        "db_path": str(tmp_path / "aphrodite.db"),
+    }
+    settings = Settings(_env_file=None, load_models_on_startup=False, yaml_config=cfg)
+    app = create_app(settings)
+
+    with TestClient(app) as client:
+        client.app.state.registry.face_embedder = DeterministicFaceEmbedder()
+        cid = client.post(
+            "/candidates",
+            json={"display_name": "Bankai", "role": "Backend developer"},
+        ).json()["id"]
+        client.post(f"/candidates/{cid}/consent", json={"method": "recorded_notice"})
+
+        s1 = client.post(
+            f"/candidates/{cid}/stages",
+            files={"file": ("ai_clip.mp4", mp4_path.read_bytes(), "video/mp4")},
+            data={"kind": "interview", "label": "Round 2 Screen"},
+        )
+        assert s1.status_code == 202
+        _wait_scan(client, s1.json()["scan_id"])
+
+        case_after = client.get(f"/candidates/{cid}").json()
+        st = case_after["stages"][0]
+        assert st["quality"]["face"] == "good"
+        assert len(st["frame_urls"]) >= 1
+        assert any(d["id"] == "detector-genai" and d["flagged"] for d in st["detectors"])
+        assert "NEEDS_REVIEW" in case_after["status"]

@@ -64,10 +64,9 @@ def _extract_stage_sync(
             max_frames=16,
             landmarker=registry.face_landmarker,
         )
-        for sf in sampled.frames:
+        for sf in sampled:
             try:
-                with Image.open(sf.path) as im:
-                    images.append(im.convert("RGB"))
+                images.append(sf.image.convert("RGB"))
             except Exception:
                 continue
 
@@ -111,7 +110,11 @@ def _extract_stage_sync(
     if report.face and report.face.detectors:
         for d in report.face.detectors:
             detectors.append(
-                StageDetectorSummary(id=d.id, flagged=bool(d.flagged), score=d.score)
+                StageDetectorSummary(
+                    id=d.id,
+                    flagged=bool(d.flagged),
+                    score=getattr(d, "raw_score", getattr(d, "score", None)),
+                )
             )
     elif report.face and report.face.status == "ok":
         detectors.append(

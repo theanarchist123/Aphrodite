@@ -126,6 +126,30 @@ def evaluate_candidate_case(
             )
         )
 
+    if len(stages) >= 2:
+        comparable_bands = [
+            b
+            for lnk in links
+            for b in (
+                lnk.face.band if lnk.face else None,
+                lnk.voice.band if lnk.voice else None,
+            )
+            if b in ("match", "review", "mismatch")
+        ]
+        if not comparable_bands:
+            has_review = True
+            findings.append(
+                HiringFinding(
+                    id="f-incomplete-links",
+                    text=(
+                        "No comparable face or voice signals linked across stages; "
+                        "verify uploads and inspect individual forensic reports."
+                    ),
+                    evidence=[s.label for s in stages],
+                    severity="medium",
+                )
+            )
+
     statuses: list[CandidateStatus] = []
     if has_mismatch:
         statuses.append("IDENTITY_BREAK")

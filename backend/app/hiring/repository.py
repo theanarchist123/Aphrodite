@@ -374,6 +374,59 @@ class HiringRepository:
         ).fetchone()
         return dict(row) if row else None
 
+    async def set_referee_verified(
+        self, candidate_id: str, stage_id: str, verified: bool
+    ) -> CandidateCase | None:
+        existing = await self.get_stage_row(candidate_id, stage_id)
+        if existing is None:
+            return None
+        await self.conn.execute(
+            "UPDATE candidate_stages SET referee_verified = ? WHERE candidate_id = ? AND id = ?",
+            (1 if verified else 0, candidate_id, stage_id),
+        )
+        await self.log_audit(
+            candidate_id,
+            "recruiter",
+            "referee_verified" if verified else "referee_unverified",
+            {"stage_id": stage_id},
+        )
+        return await self.get_candidate(candidate_id)
+
+    async def update_stage_voice_override(
+        self,
+        *,
+        candidate_id: str,
+        stage_id: str,
+        voice_quality: str,
+        candidate_speech_s: float,
+        quality_summary: StageQualitySummary,
+        speaker_turns: list[SpeakerTurnSegment],
+    ) -> None:
+        await self.conn.execute(
+            """
+            UPDATE candidate_stages
+            SET voice_quality = ?,
+                candidate_speech_s = ?,
+                quality_json = ?,
+                speaker_turns_json = ?
+            WHERE candidate_id = ? AND id = ?
+            """,
+            (
+                voice_quality,
+                candidate_speech_s,
+                quality_summary.model_dump_json(),
+                json.dumps([t.model_dump() for t in speaker_turns]),
+                candidate_id,
+                stage_id,
+            ),
+        )
+        await self.log_audit(
+            candidate_id,
+            "recruiter",
+            "speaker_cluster_updated",
+            {"stage_id": stage_id, "candidate_speech_s": candidate_speech_s},
+        )
+
     async def get_candidate(self, candidate_id: str) -> CandidateCase | None:
         crow = await (
             await self.conn.execute("SELECT * FROM candidates WHERE id = ?", (candidate_id,))

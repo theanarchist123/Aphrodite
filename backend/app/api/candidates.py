@@ -10,6 +10,7 @@ from app.errors import AppError
 from app.hiring.consent import ensure_consent_active
 from app.hiring.embeddings import unpack_vector
 from app.hiring.matching import compare_modality_vectors
+from app.hiring.pipeline import override_stage_speaker_cluster
 from app.hiring.schemas import (
     CandidateCase,
     CandidateCreateRequest,
@@ -18,6 +19,7 @@ from app.hiring.schemas import (
     CompareSideSummary,
     ConsentCreateRequest,
     HiringStageKind,
+    SpeakerOverrideRequest,
 )
 from app.hiring.service import compare_two_files
 from app.pipeline.media_io import ingest_bytes
@@ -367,3 +369,67 @@ async def get_candidate_stage_media(
             status_code=404,
         )
     return FileResponse(target)
+
+
+@router.patch("/candidates/{candidate_id}/stages/{stage_id}/speaker", response_model=CandidateCase)
+async def patch_stage_speaker(
+    request: Request,
+    candidate_id: str,
+    stage_id: str,
+    body: SpeakerOverrideRequest,
+):
+    settings = request.app.state.settings
+    registry = request.app.state.registry
+    hiring_repo = request.app.state.hiring_repo
+
+    stage_row = await hiring_repo.get_stage_row(candidate_id, stage_id)
+    if stage_row is None:
+        raise AppError(
+            code="stage_not_found",
+            message="Stage not found for this candidate.",
+            hint="Select a valid interview or audio stage.",
+            status_code=404,
+        )
+    try:
+        await override_stage_speaker_cluster(
+            candidate_id=candidate_id,
+            stage_id=stage_id,
+            candidate_cluster=body.candidate_cluster,
+            registry=registry,
+            settings=settings,
+            hiring_repo=hiring_repo,
+        )
+    except ValueError as exc:
+        raise AppError(
+            code="audio_unavailable",
+            message=str(exc),
+            hint="This stage does not have a saved audio recording.",
+            status_code=400,
+        ) from exc
+
+    updated = await hiring_repo.get_candidate(candidate_id)
+    assert updated is not None
+    return updated
+
+
+@router.patch(
+    "/candidates/{candidate_id}/stages/{stage_id}/referee-verify",
+    response_model=CandidateCase,
+)
+async def patch_referee_verify(
+    request: Request,
+    candidate_id: str,
+    stage_id: str,
+):
+    raw = await request.json()
+    verified = bool(raw.get("verified", True))
+    hiring_repo = request.app.state.hiring_repo
+    updated = await hiring_repo.set_referee_verified(candidate_id, stage_id, verified)
+    if updated is None:
+        raise AppError(
+            code="stage_not_found",
+            message="Stage not found for this candidate.",
+            hint="Select a valid reference stage.",
+            status_code=404,
+        )
+    return updated

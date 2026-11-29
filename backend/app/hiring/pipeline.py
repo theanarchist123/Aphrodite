@@ -291,3 +291,78 @@ async def process_hiring_stage(
         hiring_repo=hiring_repo,
         settings=settings,
     )
+
+
+async def override_stage_speaker_cluster(
+    *,
+    candidate_id: str,
+    stage_id: str,
+    candidate_cluster: int,
+    registry: ModelRegistry,
+    settings: Settings,
+    hiring_repo: HiringRepository,
+) -> None:
+    """Re-cluster speaker turns using saved WAV and swap candidate cluster (0 or 1)."""
+    import asyncio
+
+    wav_path = settings.hiring_dir / "candidates" / candidate_id / stage_id / "audio.wav"
+    if not wav_path.exists():
+        raise ValueError("No saved audio track available for this stage.")
+
+    q_cfg = settings.hiring_config.get("quality", {})
+    min_speech = float(q_cfg.get("min_speech_seconds", 10.0))
+
+    voice_embedder = await asyncio.to_thread(registry.ensure_voice_embedder)
+    voice_res = await asyncio.to_thread(
+        extract_voice_embedding,
+        wav_path,
+        voice_embedder,
+        min_speech,
+        0.004,
+        candidate_cluster,
+    )
+
+    stage_row = await hiring_repo.get_stage_row(candidate_id, stage_id)
+    existing_case = await hiring_repo.get_candidate(candidate_id)
+    stage_obj = (
+        next((s for s in existing_case.stages if s.id == stage_id), None)
+        if existing_case
+        else None
+    )
+    existing_q = stage_obj.quality if stage_obj else StageQualitySummary()
+    new_q = StageQualitySummary(
+        face=existing_q.face,
+        voice=voice_res.quality.status,
+        candidate_speech_s=voice_res.quality.candidate_speech_s,
+        face_detail=existing_q.face_detail,
+        voice_detail=voice_res.quality,
+    )
+    if stage_row is not None:
+        await hiring_repo.update_stage_voice_override(
+            candidate_id=candidate_id,
+            stage_id=stage_id,
+            voice_quality=voice_res.quality.status,
+            candidate_speech_s=voice_res.quality.candidate_speech_s,
+            quality_summary=new_q,
+            speaker_turns=voice_res.turns,
+        )
+
+    blob = (
+        pack_vector(voice_res.candidate_vector)
+        if voice_res.candidate_vector is not None
+        else b""
+    )
+    await hiring_repo.save_embedding(
+        candidate_id=candidate_id,
+        stage_id=stage_id,
+        modality="voice",
+        vector_blob=blob,
+        quality=voice_res.quality.status,
+        speech_seconds=voice_res.quality.candidate_speech_s,
+        model_name="speechbrain-ecapa-voxceleb",
+    )
+    await recompute_candidate_links(
+        candidate_id=candidate_id,
+        hiring_repo=hiring_repo,
+        settings=settings,
+    )

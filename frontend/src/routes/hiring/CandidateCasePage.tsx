@@ -3,12 +3,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import {
   getCandidate,
+  overrideStageSpeaker,
   recordConsent,
   uploadHiringStage,
+  verifyReferee,
 } from '@/lib/hiring-api'
 import type { ConsentMethod, HiringStageKind } from '@/lib/hiring-types'
 import { ConsentSeal } from '@/components/hiring/ConsentSeal'
 import { IdentityThread } from '@/components/hiring/IdentityThread'
+import { PassportStamp } from '@/components/hiring/PassportStamp'
+import { RefereeCard } from '@/components/hiring/RefereeCard'
+import { SpeakerRibbon } from '@/components/hiring/SpeakerRibbon'
 import { Panel } from '@/components/ui/Panel'
 
 export function CandidateCasePage() {
@@ -38,6 +43,22 @@ export function CandidateCasePage() {
   const consentMut = useMutation({
     mutationFn: (payload: { method: ConsentMethod; withdrawn?: boolean }) =>
       recordConsent(id, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hiring-candidate', id] })
+    },
+  })
+
+  const speakerMut = useMutation({
+    mutationFn: ({ stageId, cluster }: { stageId: string; cluster: 0 | 1 }) =>
+      overrideStageSpeaker(id, stageId, cluster),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hiring-candidate', id] })
+    },
+  })
+
+  const refereeMut = useMutation({
+    mutationFn: ({ stageId, verified }: { stageId: string; verified: boolean }) =>
+      verifyReferee(id, stageId, verified),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['hiring-candidate', id] })
     },
@@ -273,6 +294,29 @@ export function CandidateCasePage() {
                     />
                   ))}
                 </div>
+              )}
+
+              {(activeStage.media_type === 'audio' || activeStage.media_type === 'video') && (
+                <SpeakerRibbon
+                  turns={activeStage.speaker_turns}
+                  candidateSpeechS={activeStage.quality.candidate_speech_s}
+                  busy={speakerMut.isPending}
+                  onSwapCluster={(cluster) =>
+                    speakerMut.mutate({ stageId: activeStage.id, cluster })
+                  }
+                />
+              )}
+
+              {activeStage.kind === 'id_document' && <PassportStamp stage={activeStage} />}
+
+              {activeStage.kind === 'reference' && (
+                <RefereeCard
+                  stage={activeStage}
+                  busy={refereeMut.isPending}
+                  onToggleVerify={(verified) =>
+                    refereeMut.mutate({ stageId: activeStage.id, verified })
+                  }
+                />
               )}
 
               {activeStage.scan_id && (

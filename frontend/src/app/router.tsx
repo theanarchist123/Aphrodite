@@ -1,0 +1,80 @@
+import { lazy, Suspense } from 'react'
+import { createBrowserRouter } from 'react-router-dom'
+import { Layout } from '@/app/Layout'
+import { AnalyzePage } from '@/routes/analyze/AnalyzePage'
+
+const ReportPage = lazy(() =>
+  import('@/routes/report/ReportPage').then((m) => ({ default: m.ReportPage })),
+)
+const HistoryPage = lazy(() =>
+  import('@/routes/history/HistoryPage').then((m) => ({ default: m.HistoryPage })),
+)
+const ObservatoryPage = lazy(() =>
+  import('@/routes/observatory/ObservatoryPage').then((m) => ({ default: m.ObservatoryPage })),
+)
+const AboutPage = lazy(() =>
+  import('@/routes/about/AboutPage').then((m) => ({ default: m.AboutPage })),
+)
+const NotFoundPage = lazy(() =>
+  import('@/routes/notfound/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+)
+
+function RouteFallback() {
+  return (
+    <div className="aph-panel">
+      <p className="note" style={{ margin: 0 }}>
+        Loading view…
+      </p>
+    </div>
+  )
+}
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <Layout />,
+    children: [
+      { index: true, element: <AnalyzePage /> },
+      {
+        path: 'scan/:id',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ReportPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'history',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <HistoryPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'observatory',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ObservatoryPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'about',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <AboutPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '*',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <NotFoundPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+])

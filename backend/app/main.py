@@ -1,0 +1,119 @@
+import asyncio
+import logging
+import shutil
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.actions import router as actions_router
+from app.api.analyze import router as analyze_router
+from app.api.history import router as history_router
+from app.api.ingest import router as ingest_router
+from app.api.legacy import router as legacy_router
+from app.api.media import router as media_router
+from app.db.database import Database
+from app.db.repository import ScanRepository
+from app.errors import AppError, app_error_handler
+from app.pipeline.events import EventBus
+from app.pipeline.orchestrator import ScanWorker
+from app.registry import create_registry
+from app.settings import Settings, get_settings
+
+
+def create_app(custom_settings: Settings | None = None) -> FastAPI:
+    settings = custom_settings or get_settings()
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level.upper(), logging.INFO),
+        format="%(asctime)s - %(levelname)s - %(message)s",
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.settings = settings
+        app.state.registry = create_registry(settings)
+
+        db = Database(settings.db_path)
+        conn = await db.connect()
+        repo = ScanRepository(conn)
+        await repo.recover_interrupted_scans()
+
+        events = EventBus()
+        worker = ScanWorker(
+            settings=settings,
+            registry=app.state.registry,
+            repo=repo,
+            events=events,
+        )
+        worker.start()
+
+        app.state.db = db
+        app.state.repo = repo
+        app.state.events = events
+        app.state.worker = worker
+
+        async def retention_loop() -> None:
+            while True:
+                try:
+                    expired = await repo.find_expired_scan_ids(settings.retain_days)
+                    for sid in expired:
+                        await repo.delete_scan(sid)
+                        shutil.rmtree(settings.scans_dir / sid, ignore_errors=True)
+                except asyncio.CancelledError:
+                    break
+                except Exception as exc:
+                    logging.getLogger(__name__).warning("Retention cleanup error: %s", exc)
+                await asyncio.sleep(86400)
+
+        retention_task = asyncio.create_task(retention_loop(), name="retention-loop")
+        try:
+            yield
+        finally:
+            retention_task.cancel()
+            try:
+                await retention_task
+            except asyncio.CancelledError:
+                pass
+            await worker.stop()
+            app.state.registry.close()
+            await db.close()
+
+    application = FastAPI(
+        title=settings.app_name,
+        description="Multimodal deepfake detection, forensics, and LLM-powered intelligence API",
+        version=settings.app_version,
+        lifespan=lifespan,
+    )
+
+    application.add_exception_handler(AppError, app_error_handler)
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @application.get("/", tags=["health"])
+    async def health_check(request: Request):
+        registry = request.app.state.registry
+        return {
+            "status": "ok",
+            "service": "Aphrodite Multimodal Deepfake Intelligence API",
+            "version": settings.app_version,
+            "models_loaded": registry.status(),
+            "llm_providers": settings.configured_llm_providers(),
+            "load_errors": registry.load_errors,
+        }
+
+    application.include_router(analyze_router)
+    application.include_router(actions_router)
+    application.include_router(history_router)
+    application.include_router(ingest_router)
+    application.include_router(media_router)
+    application.include_router(legacy_router)
+    return application
+
+
+app = create_app()

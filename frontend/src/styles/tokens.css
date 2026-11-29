@@ -1,0 +1,50 @@
+:root,
+:root[data-theme="dark"] {
+  --bg: #0A0A12;
+  --bg-2: #0F101A;
+  --panel: #13141F;
+  --panel-2: #191A28;
+  --line: rgba(226, 218, 255, 0.10);
+  --line-2: rgba(226, 218, 255, 0.20);
+  --ink: #F1EDF7;
+  --ink-2: #B5AFC6;
+  --ink-3: #827C96;
+  --nacre: linear-gradient(105deg, #FFD3E2 0%, #D9C8FF 38%, #BDE8FF 66%, #C8F7E4 100%);
+  --nacre-text: linear-gradient(105deg, #FFD3E2 0%, #D9C8FF 38%, #BDE8FF 66%, #C8F7E4 100%);
+  --on-nacre: #14101F;
+  --accent: #CDBBFF;
+  --low: #52D6A4;
+  --med: #EFC358;
+  --high: #FF8D52;
+  --crit: #FF4F72;
+  --heat: linear-gradient(90deg, #2A1458, #7B2382, #C83E73, #F5774F, #FDBA5C, #FCF3B0);
+  --glow-a: rgba(190, 150, 255, 0.14);
+  --glow-b: rgba(255, 150, 190, 0.09);
+  --serif: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+  --sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #E9E9EF;
+  --bg-2: #E1E1EA;
+  --panel: #F8F8FB;
+  --panel-2: #EFEFF5;
+  --line: rgba(30, 22, 60, 0.11);
+  --line-2: rgba(30, 22, 60, 0.24);
+  --ink: #17132A;
+  --ink-2: #48425F;
+  --ink-3: #6E6886;
+  --nacre: linear-gradient(105deg, #FFC4D9 0%, #CDB6FF 38%, #A9DCFF 66%, #B2EFD8 100%);
+  --nacre-text: linear-gradient(100deg, #B02F68, #5B3FBF 55%, #1D6E9E);
+  --on-nacre: #14101F;
+  --accent: #5B3FBF;
+  --low: #08805A;
+  --med: #946500;
+  --high: #BF4B0C;
+  --crit: #C71541;
+  --glow-a: rgba(150, 110, 240, 0.16);
+  --glow-b: rgba(240, 110, 160, 0.12);
+  color-scheme: light;
+}

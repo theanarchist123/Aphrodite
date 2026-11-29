@@ -1,0 +1,57 @@
+categories:
+  urgency:
+    weight: 0.30
+    patterns:
+      - '\bright away\b'
+      - '\bimmediately\b'
+      - '\burgent(?:ly)?\b'
+      - '\bact fast\b'
+      - '\btoday only\b'
+      - '\bbefore (?:it is|it''s) too late\b'
+      - '\btime[- ]sensitive\b'
+      - '\bdo not delay\b'
+      - '\bwithin \d+ (?:minutes?|hours?)\b'
+  payment:
+    weight: 0.40
+    patterns:
+      - '\bsend (?:the )?(?:money|funds|cash|wire|payment)(?!\s+(?:report|summary|memo|spreadsheet|document|slides|pdf))\b'
+      - '\bwire (?:the )?(?:money|funds|transfer)(?!\s+(?:report|summary|memo|log))\b'
+      - '\bgift cards?\b'
+      - '\bcrypto(?:currency)? transfer\b'
+      - '\bbitcoin wallet\b'
+      - '\bnew (?:bank|account|routing) details\b'
+      - '\bverify your (?:account|card)\b'
+  secrecy:
+    weight: 0.35
+    patterns:
+      - '\bkeep (?:this|it) between us\b'
+      - '\bdo not tell (?:anyone|anybody)\b'
+      - '\bdon''t tell (?:anyone|anybody)\b'
+      - '\bstrictly confidential\b'
+      - '\btell no one\b'
+      - '\buntil (?:the )?deal is announced\b'
+  credential:
+    weight: 0.45
+    patterns:
+      - '\b(?:one[- ]time (?:passcode|password)|OTP)\b'
+      - '\bverification code\b'
+      - '\bsecurity code\b'
+      - '\bpin number\b'
+      - '\bsocial security number\b'
+      - '\bpassword\b'
+      - '\bseed phrase\b'
+  reward:
+    weight: 0.25
+    patterns:
+      - '\byou(?:\x27ve| have) won\b'
+      - '\bclaim your prize\b'
+      - '\bguaranteed returns?\b'
+      - '\bdouble your money\b'
+      - '\blottery winner\b'
+  authority:
+    weight: 0.30
+    patterns:
+      - '\bthis is (?:your )?(?:bank|fraud department|police|irs|tax office|fbi)\b'
+      - '\barrest warrant\b'
+      - '\blegal action against you\b'
+      - '\baccount will be (?:suspended|frozen|closed)\b'

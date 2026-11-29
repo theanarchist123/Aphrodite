@@ -1,0 +1,35 @@
+# Secrets (.env.example stays tracked)
+.env
+.env.*
+!.env.example
+
+# Model weights: too large for the repo. See "Model weights" in README.md
+backend/models/image_model/*.pth
+backend/models/audio_model/*.safetensors
+backend/models/synthetic_model/
+
+# Runtime data: uploads, scan database, Hugging Face cache
+data/
+**/data/
+
+# Python
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
+
+# Logs, editors, OS
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

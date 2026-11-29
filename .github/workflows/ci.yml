@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend deps
+        working-directory: backend
+        run: |
+          pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision torchaudio
+          pip install aiosqlite av exifread fastapi faster-whisper filetype google-genai grad-cam httpx imageio-ffmpeg mediapipe "numpy<2.3" opencv-python-headless pillow pydantic pydantic-settings python-dotenv python-multipart python-ulid pyyaml soundfile sse-starlette starlette timm transformers "uvicorn[standard]" pytest pytest-asyncio respx ruff
+      - name: Lint and test backend
+        working-directory: backend
+        run: |
+          ruff check app tests
+          pytest -m "not slow" -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install, typecheck, lint, test, build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build

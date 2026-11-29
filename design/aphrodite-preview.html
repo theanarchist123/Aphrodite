@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aphrodite Design Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: floating nav; analyze = headline + specimen; report = pinned specimen beside an evidence column.
+   Colour rule: chrome is ink and pearl. Saturated colour only encodes evidence (thermal) or risk (tiers). */
+:root{
+  --bg:#0A0A12; --bg-2:#0F101A; --panel:#13141F; --panel-2:#191A28;
+  --line:rgba(226,218,255,.10); --line-2:rgba(226,218,255,.20);
+  --ink:#F1EDF7; --ink-2:#B5AFC6; --ink-3:#827C96;
+  --nacre:linear-gradient(105deg,#FFD3E2 0%,#D9C8FF 38%,#BDE8FF 66%,#C8F7E4 100%);
+  --on-nacre:#14101F; --accent:#CDBBFF;
+  --low:#52D6A4; --med:#EFC358; --high:#FF8D52; --crit:#FF4F72;
+  --heat:linear-gradient(90deg,#2A1458,#7B2382,#C83E73,#F5774F,#FDBA5C,#FCF3B0);
+  --glow-a:rgba(190,150,255,.14); --glow-b:rgba(255,150,190,.09);
+  --serif:"Bodoni Moda","Didot","Bodoni 72",Georgia,serif;
+  --sans:"Instrument Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#E9E9EF; --bg-2:#E1E1EA; --panel:#F8F8FB; --panel-2:#EFEFF5;
+  --line:rgba(30,22,60,.11); --line-2:rgba(30,22,60,.24);
+  --ink:#17132A; --ink-2:#48425F; --ink-3:#6E6886;
+  --nacre:linear-gradient(105deg,#FFC4D9 0%,#CDB6FF 38%,#A9DCFF 66%,#B2EFD8 100%);
+  --on-nacre:#14101F; --accent:#5B3FBF;
+  --low:#08805A; --med:#946500; --high:#BF4B0C; --crit:#C71541;
+  --glow-a:rgba(150,110,240,.16); --glow-b:rgba(240,110,160,.12);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(60vw 50vh at 78% 8%,var(--glow-a),transparent 70%),radial-gradient(50vw 50vh at 4% 90%,var(--glow-b),transparent 70%)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1,h2,h3{margin:0;font-weight:500;text-wrap:balance}
+p{margin:0}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:clamp(16px,3.5vw,40px)}
+
+/* ---------- nav ---------- */
+header{position:sticky;top:0;z-index:30;padding-block:14px}
+.bar{display:flex;align-items:center;gap:20px;padding:8px 10px 8px 18px;border:1px solid var(--line);border-radius:999px;
+  background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:10px;font:italic 500 23px/1 var(--serif);letter-spacing:.005em;text-decoration:none;color:var(--ink)}
+.pearl{width:22px;height:22px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 34% 30%,#fff 0 8%,transparent 30%),conic-gradient(from 200deg,#FFC9DC,#CBB4FF,#A8DEFF,#BFF5DE,#FFE9C4,#FFC9DC);
+  box-shadow:0 0 18px rgba(205,187,255,.45),inset -3px -4px 8px rgba(40,20,80,.35)}
+nav{display:flex;gap:2px;margin-inline:auto;overflow-x:auto;scrollbar-width:none}
+nav a{padding:7px 15px;border-radius:999px;color:var(--ink-2);text-decoration:none;font-size:14px;white-space:nowrap}
+nav a:hover{color:var(--ink)}
+nav a[aria-current="page"]{background:var(--ink);color:var(--bg);font-weight:600}
+.icon-btn{border:1px solid var(--line-2);background:none;border-radius:999px;padding:7px 14px;font-size:13px;white-space:nowrap}
+@media(max-width:760px){.bar{flex-wrap:wrap;border-radius:22px;gap:8px}.icon-btn{margin-left:auto}nav{order:3;width:100%;margin:0}}
+
+.view{display:none;padding-block:20px 80px}
+.view.on{display:block;animation:rise .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes rise{from{opacity:.001;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ---------- shared ---------- */
+.eyebrow{font:500 11px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.panel-head h3{font:500 22px/1.2 var(--serif)}
+.note{font:12px/1.5 var(--mono);color:var(--ink-3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--line-2);background:none;border-radius:999px;padding:11px 20px;font-weight:600;font-size:14px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.btn:hover{border-color:var(--ink-2);transform:translateY(-1px)}
+.btn.primary{background:var(--nacre);color:var(--on-nacre);border-color:transparent;box-shadow:0 8px 30px -10px rgba(190,160,255,.7)}
+.tier{display:inline-flex;align-items:center;gap:7px;font:500 11px/1 var(--mono);letter-spacing:.1em;padding:6px 10px;border-radius:999px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 11%,transparent);white-space:nowrap}
+.tier::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.LOW{--c:var(--low)}.MEDIUM{--c:var(--med)}.HIGH{--c:var(--high)}.CRITICAL{--c:var(--crit)}
+
+/* ---------- analyze ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:48px;align-items:center;padding-top:20px}
+.hero h1{font:400 clamp(52px,7.6vw,108px)/.94 var(--serif);letter-spacing:-.025em;margin:20px 0 24px}
+.hero h1 em{font-style:italic;background:var(--nacre);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
+:root[data-theme="light"] .hero h1 em{background-image:linear-gradient(100deg,#B02F68,#5B3FBF 55%,#1D6E9E)}
+.lede{font-size:18px;color:var(--ink-2);max-width:50ch}
+.drop{margin-top:34px;border-radius:22px;padding:1px;background:linear-gradient(120deg,var(--line-2),var(--line) 40%,var(--line-2))}
+.drop.over{background:var(--nacre)}
+.drop-in{border-radius:21px;background:var(--panel);padding:22px}
+.drop-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.drop-row .txt{flex:1;min-width:180px}
+.drop-row strong{display:block;font-size:16px}
+.url{display:flex;gap:8px;margin-top:18px;border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}
+.url input{flex:1;min-width:180px;background:var(--bg-2);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font:13px var(--mono)}
+.types{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+
+.specimen{position:relative;border:1px solid var(--line);border-radius:240px 240px 22px 22px;overflow:hidden;background:linear-gradient(180deg,var(--panel-2),var(--bg-2));aspect-ratio:4/5;max-width:100%;touch-action:pan-y}
+.specimen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.specimen .cap{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:10px;padding:28px 18px 14px;background:linear-gradient(transparent,var(--bg-2) 75%);pointer-events:none}
+.hero .specimen{width:100%;max-width:500px;justify-self:center;cursor:crosshair}
+.finding{position:absolute;pointer-events:none;transform:translate(-50%,-50%);transition:opacity .25s;opacity:0}
+.finding span{position:absolute;left:14px;top:-11px;white-space:nowrap;font:500 11px var(--mono);padding:4px 9px;border-radius:6px;background:rgba(10,8,20,.86);color:#FFF4EC;border:1px solid rgba(255,180,140,.4)}
+.finding::before{content:"";position:absolute;width:9px;height:9px;margin:-4.5px;border:1.5px solid #FFF4EC;border-radius:50%;box-shadow:0 0 0 3px rgba(10,8,20,.5)}
+.finding.flip span{left:auto;right:14px}
+
+.pipeline{margin-top:70px;border-top:1px solid var(--line)}
+.pipe-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-block:22px}
+.pipe-head h2{font:400 clamp(28px,3.4vw,40px)/1.1 var(--serif)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;list-style:none;margin:0;padding:0}
+.steps li{background:var(--panel);padding:20px;position:relative}
+.steps b{display:block;margin:10px 0 6px;font-size:16px}
+.steps p{font-size:13.5px;color:var(--ink-2)}
+.steps i{position:absolute;left:0;top:0;height:2px;width:0;background:var(--nacre);transition:width .6s}
+.steps li.active i{width:60%}
+.steps li.done i{width:100%}
+.steps li.active{background:var(--panel-2)}
+.log{margin-top:14px;font:12.5px/1.9 var(--mono);color:var(--ink-2);min-height:24px}
+@media(max-width:960px){.hero{grid-template-columns:1fr}.steps{grid-template-columns:1fr}}
+
+/* ---------- report ---------- */
+.case-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:30px;align-items:end;padding:22px 0 28px;border-bottom:1px solid var(--line)}
+.case-head h1{font:italic 400 clamp(48px,7vw,96px)/.98 var(--serif);letter-spacing:-.02em;margin:10px 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 22px;font:12.5px var(--mono);color:var(--ink-2)}
+.scale{width:min(390px,100%)}
+.scale-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+.score{font:400 64px/1 var(--serif);font-variant-numeric:lining-nums}
+.score small{font:13px var(--mono);color:var(--ink-3);margin-left:4px}
+.segs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.segs div{height:8px;border-radius:2px;background:color-mix(in srgb,var(--c) 26%,transparent)}
+.segs div.hit{background:var(--c);box-shadow:0 0 16px color-mix(in srgb,var(--c) 65%,transparent)}
+.seg-labels{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:7px;font:10.5px var(--mono);color:var(--ink-3);letter-spacing:.06em}
+.seg-labels .hit{color:var(--crit)}
+@media(max-width:860px){.case-head{grid-template-columns:1fr}}
+
+.signals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.signal{padding:20px 22px 22px 0}
+.signal+.signal{padding-left:22px;border-left:1px solid var(--line)}
+.signal .v{font:400 38px/1.15 var(--serif);margin:6px 0}
+.meter{height:3px;background:var(--line);border-radius:3px;overflow:hidden}
+.meter span{display:block;height:100%;background:var(--c)}
+.signal p{font-size:13px;color:var(--ink-2);margin-top:10px}
+@media(max-width:860px){.signals{grid-template-columns:repeat(2,minmax(0,1fr))}.signal:nth-child(3){border-left:0;padding-left:0}}
+@media(max-width:480px){.signals{grid-template-columns:1fr}.signal+.signal{border-left:0;padding-left:0;border-top:1px solid var(--line)}}
+
+.case{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;margin-top:26px;align-items:start}
+.pinned{position:sticky;top:90px}
+.stack{display:flex;flex-direction:column;gap:22px;min-width:0}
+.pinned .specimen{border-radius:18px}
+.layers{display:flex;gap:4px;background:var(--bg-2);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:12px}
+.layers button{flex:1;border:0;background:none;border-radius:999px;padding:8px;font-size:13px;color:var(--ink-2)}
+.layers button[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:600}
+.slider{margin-top:16px}
+.slider label{display:flex;justify-content:space-between;font:12px var(--mono);color:var(--ink-2)}
+input[type=range]{width:100%;accent-color:#B79CFF;margin:8px 0 0}
+.ramp{height:6px;border-radius:6px;background:var(--heat);margin-top:14px}
+.ramp-l{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--ink-3);margin-top:5px}
+@media(max-width:960px){.case{grid-template-columns:1fr}.pinned{position:static}}
+
+.verdict-text{font:400 clamp(19px,1.9vw,23px)/1.55 var(--serif);max-width:56ch}
+.verdict-text mark{background:linear-gradient(transparent 62%,color-mix(in srgb,var(--crit) 34%,transparent) 62%);color:inherit}
+.cites{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.cites button{font:11.5px var(--mono);border:1px solid var(--line-2);background:none;border-radius:6px;padding:5px 10px;color:var(--ink-2)}
+.cites button:hover{color:var(--ink);border-color:var(--ink-2)}
+
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font:10.5px var(--mono);fill:var(--ink-3)}
+.tip{position:absolute;pointer-events:none;z-index:5;background:var(--ink);color:var(--bg);font:12px/1.45 var(--mono);padding:7px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px));opacity:0}
+
+.wave{display:flex;align-items:center;gap:2px;height:76px;cursor:pointer}
+.wave i{flex:1;border-radius:2px;background:var(--ink-3);opacity:.5;min-width:1px}
+.wave i.flag{background:var(--crit);opacity:.9}
+.wave i.played{opacity:1;background:var(--ink)}
+.wave i.flag.played{background:var(--crit)}
+.player{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.player .wave{flex:1;min-width:0}
+.play{width:46px;height:46px;border-radius:50%;flex:none;border:0;background:var(--ink);color:var(--bg);font-size:13px}
+.lines{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.lines li{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:11px 8px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:4px}
+.lines li:hover,.lines li.now{background:var(--panel-2)}
+.lines time{font:12px/2 var(--mono);color:var(--ink-3)}
+.scam{background:color-mix(in srgb,var(--crit) 17%,transparent);border-bottom:1.5px solid var(--crit);padding:1px 3px;border-radius:3px}
+.scam sup{font:9.5px var(--mono);color:var(--crit);margin-left:4px;letter-spacing:.05em;text-transform:uppercase}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding:0 14px 12px 0;border-bottom:1px solid var(--line-2);white-space:nowrap}
+td{padding:13px 14px 13px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+td.m{font:12.5px var(--mono)}
+.flagged td{color:var(--high)}
+
+.playbook{list-style:none;margin:0;padding:0;counter-reset:s}
+.playbook li{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:start;padding:15px 0;border-top:1px solid var(--line)}
+.playbook input{width:19px;height:19px;margin:3px 0 0;accent-color:#9F82F0}
+.playbook b{display:block}
+.playbook span.d{font-size:13.5px;color:var(--ink-2)}
+.playbook li:has(input:checked) b{text-decoration:line-through;color:var(--ink-3)}
+.when{font:11px var(--mono);color:var(--ink-3);white-space:nowrap;padding-top:4px}
+
+/* ---------- history + observatory ---------- */
+.page-head{padding:24px 0 28px;display:flex;justify-content:space-between;gap:20px;align-items:end;flex-wrap:wrap}
+.page-head h1{font:400 clamp(42px,5.6vw,72px)/1 var(--serif);letter-spacing:-.02em;margin-top:10px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--line-2);background:none;border-radius:999px;padding:7px 14px;font-size:13px;color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.search{margin-left:auto;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 18px;min-width:0;width:240px;max-width:100%}
+#history tbody tr{cursor:pointer}
+#history tbody tr:hover td{background:var(--panel-2)}
+.file{display:flex;align-items:center;gap:12px}
+.glyph{width:36px;height:36px;border-radius:10px;border:1px solid var(--line-2);display:grid;place-items:center;font:500 10px var(--mono);color:var(--ink-2);flex:none}
+.empty{padding:34px 0;text-align:center;color:var(--ink-2)}
+
+.stats{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:16px}
+.stat .n{font:400 52px/1.1 var(--serif);margin-top:8px}
+.stat:first-child .n{font-size:68px}
+.stat p{font-size:13px;color:var(--ink-2)}
+.two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;margin-top:16px;align-items:stretch}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+.dist{display:flex;gap:2px;height:30px;margin-bottom:18px}
+.dist div{background:var(--c);border-radius:3px}
+.legend{list-style:none;margin:0;padding:0}
+.legend li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font:13px var(--mono)}
+.rate{margin-bottom:20px}
+.rate div:first-child{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
+.rate .meter{height:8px}.rate .meter span{background:var(--accent)}
+
+/* ---------- design system ---------- */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sw{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sw div{height:84px;background:var(--s)}
+.sw p{padding:10px 12px;font:12px/1.5 var(--mono)}
+.sw p span{display:block;color:var(--ink-3)}
+.type-row{display:grid;grid-template-columns:170px minmax(0,1fr);gap:20px;padding:22px 0;border-top:1px solid var(--line);align-items:baseline}
+@media(max-width:640px){.type-row{grid-template-columns:1fr;gap:6px}}
+.section-gap{margin-top:16px}
+
+footer{border-top:1px solid var(--line);padding-block:22px 34px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header><div class="wrap"><div class="bar">
+  <a class="brand" href="#analyze"><span class="pearl" aria-hidden="true"></span>Aphrodite</a>
+  <nav aria-label="Main">
+    <a href="#analyze">Analyze</a><a href="#report">Case report</a><a href="#history">History</a><a href="#observatory">Observatory</a><a href="#system">Design system</a>
+  </nav>
+  <button class="icon-btn" id="themeBtn" type="button">Marble theme</button>
+</div></div></header>
+
+<main class="wrap">
+
+<!-- ================= ANALYZE ================= -->
+<section class="view" id="v-analyze">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Multimodal deepfake intelligence</div>
+      <h1>Look beneath<br>the <em>surface.</em></h1>
+      <p class="lede">Upload a face, a voice or a video. Aphrodite shows what was altered, where the evidence sits and what to do next.</p>
+      <div class="drop" id="drop"><div class="drop-in">
+        <div class="drop-row">
+          <div class="txt"><strong id="dropTitle">Drop media to examine</strong><span class="note">Image, audio or video</span></div>
+          <label class="btn" for="fileIn">Choose file</label>
+          <input id="fileIn" type="file" accept="image/*,audio/*,video/*" hidden>
+          <button class="btn primary" id="runBtn" type="button">Run sample scan →</button>
+        </div>
+        <div class="url"><input id="urlIn" type="url" placeholder="https://  paste a direct media link" aria-label="Media link"><button class="btn" id="urlBtn" type="button">Fetch</button></div>
+      </div></div>
+      <div class="types note"><span>JPG · PNG</span><span>WAV · MP3</span><span>MP4 · MOV</span><span>Preview only, nothing is uploaded</span></div>
+    </div>
+    <div class="specimen" id="heroSpec">
+      <canvas aria-label="Contour portrait. Move the pointer to reveal manipulation evidence under a lens."></canvas>
+      <div class="finding" data-x="-0.30" data-y="-0.07"><span>iris asymmetry</span></div>
+      <div class="finding" data-x="0.40" data-y="0.74"><span>blend seam, jaw</span></div>
+      <div class="finding flip" data-x="-0.08" data-y="0.53"><span>lip texture</span></div>
+      <div class="cap note"><span>Illustrative specimen</span><span>Move to examine</span></div>
+    </div>
+  </div>
+
+  <div class="pipeline">
+    <div class="pipe-head"><h2>One upload, five examinations</h2><span class="note" id="pipeState">Idle</span></div>
+    <ol class="steps" id="steps">
+      <li><i></i><span class="eyebrow">Step 1</span><b>Separate</b><p>Video is split into key frames and an audio track.</p></li>
+      <li><i></i><span class="eyebrow">Step 2</span><b>Detect</b><p>Face and voice models score each signal on its own.</p></li>
+      <li><i></i><span class="eyebrow">Step 3</span><b>Examine</b><p>Heatmaps, file metadata and transcript are collected.</p></li>
+      <li><i></i><span class="eyebrow">Step 4</span><b>Fuse</b><p>The signals are weighed together into a risk tier.</p></li>
+      <li><i></i><span class="eyebrow">Step 5</span><b>Report</b><p>A language model writes the findings and next actions.</p></li>
+    </ol>
+    <div class="log" id="log" role="status"></div>
+  </div>
+</section>
+
+<!-- ================= REPORT ================= -->
+<section class="view" id="v-report">
+  <div class="case-head">
+    <div>
+      <div class="eyebrow">Case APH-0417 · sample data</div>
+      <h1>Manipulated.</h1>
+      <div class="meta"><span>urgent_wire_request.mp4</span><span>00:24</span><span>1280×720</span><span>scanned 29 Nov 2026, 14:08</span></div>
+    </div>
+    <div class="scale">
+      <div class="scale-top"><span class="score">91<small>/100 risk</small></span><span class="tier CRITICAL">CRITICAL</span></div>
+      <div class="segs"><div class="LOW"></div><div class="MEDIUM"></div><div class="HIGH"></div><div class="CRITICAL hit"></div></div>
+      <div class="seg-labels"><span>LOW</span><span>MEDIUM</span><span>HIGH</span><span class="hit">CRITICAL</span></div>
+    </div>
+  </div>
+
+  <div class="signals">
+    <div class="signal CRITICAL"><div class="eyebrow">Face</div><div class="v">94%</div><div class="meter"><span style="width:94%"></span></div><p>Likely synthetic in 19 of 24 key frames.</p></div>
+    <div class="signal HIGH"><div class="eyebrow">Voice</div><div class="v">88%</div><div class="meter"><span style="width:88%"></span></div><p>Likely cloned speech across the audio track.</p></div>
+    <div class="signal CRITICAL"><div class="eyebrow">Scam language</div><div class="v">4</div><div class="meter"><span style="width:80%"></span></div><p>Phrases tied to payment and secrecy pressure.</p></div>
+    <div class="signal MEDIUM"><div class="eyebrow">Metadata</div><div class="v">2</div><div class="meter"><span style="width:44%"></span></div><p>Anomalies in the file's creation record.</p></div>
+  </div>
+
+  <div class="case">
+    <div class="pinned panel">
+      <div class="layers" role="group" aria-label="Evidence layer">
+        <button type="button" data-mode="surface" aria-pressed="false">Surface</button>
+        <button type="button" data-mode="heat" aria-pressed="true">Heatmap</button>
+        <button type="button" data-mode="lens" aria-pressed="false">Lens</button>
+      </div>
+      <div class="specimen" id="caseSpec">
+        <canvas aria-label="Illustration of a Grad-CAM heatmap over the highest scoring frame"></canvas>
+        <div class="finding" data-x="-0.30" data-y="-0.07"><span>eyes 0.91</span></div>
+        <div class="finding" data-x="0.40" data-y="0.74"><span>jaw 0.84</span></div>
+        <div class="finding flip" data-x="-0.08" data-y="0.53"><span>mouth 0.77</span></div>
+        <div class="cap note"><span>Peak frame · 00:11</span><span>Illustration</span></div>
+      </div>
+      <div class="slider"><label for="heatRange"><span>Heatmap strength</span><span id="heatVal">85%</span></label><input id="heatRange" type="range" min="0" max="100" value="85"></div>
+      <div class="ramp"></div><div class="ramp-l"><span>low model attention</span><span>high</span></div>
+    </div>
+
+    <div class="stack">
+      <article class="panel">
+        <div class="panel-head"><h3>Forensic verdict</h3><span class="note">Written by a language model from the evidence</span></div>
+        <p class="verdict-text">The face and the voice both show strong signs of synthesis. The speaker asks for an <mark>urgent transfer and secrecy</mark>, a pattern common in executive impersonation fraud. <mark>Do not act on this request</mark> until the sender is confirmed through a separate, trusted channel.</p>
+        <div class="cites"><button type="button" data-go="p-frames">↘ frame scores</button><button type="button" data-go="p-audio">↘ transcript 00:09</button><button type="button" data-go="p-meta">↘ metadata</button></div>
+      </article>
+
+      <section class="panel" id="p-frames">
+        <div class="panel-head"><h3>Face score over time</h3><span class="note">Per key frame · dashed line marks 50</span></div>
+        <div class="chart" id="frameChart"></div>
+      </section>
+
+      <section class="panel" id="p-audio">
+        <div class="panel-head"><h3>Voice and transcript</h3><span class="tier HIGH">LIKELY CLONED</span></div>
+        <div class="player"><button class="play" id="playBtn" type="button" aria-label="Play">▶</button><div class="wave" id="wave"></div></div>
+        <ul class="lines" id="lines">
+          <li data-t="0"><time>00:00</time><span>Hi, it's me. I'm stepping into a meeting so I can't talk for long.</span></li>
+          <li data-t="5"><time>00:05</time><span>I need you to handle something <span class="scam">right away<sup>urgency</sup></span> for the Meridian account.</span></li>
+          <li data-t="9"><time>00:09</time><span>Please <span class="scam">send the funds<sup>payment</sup></span> to the new details I'm forwarding.</span></li>
+          <li data-t="15"><time>00:15</time><span><span class="scam">Keep this between us<sup>secrecy</sup></span> until the deal is announced.</span></li>
+          <li data-t="20"><time>00:20</time><span>Text me the <span class="scam">OTP<sup>credential</sup></span> when the bank sends it.</span></li>
+        </ul>
+      </section>
+
+      <section class="panel" id="p-meta">
+        <div class="panel-head"><h3>File metadata</h3><span class="note">2 anomalies</span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Field</th><th>Value</th><th>Reading</th></tr></thead>
+          <tbody>
+            <tr class="flagged"><td>Encoder</td><td class="m">Lavf60.16.100</td><td>⚠ Re-encoded after capture</td></tr>
+            <tr class="flagged"><td>Created</td><td class="m">not present</td><td>⚠ Capture time removed</td></tr>
+            <tr><td>Camera model</td><td class="m">not present</td><td>Common for shared media</td></tr>
+            <tr><td>GPS location</td><td class="m">not present</td><td>No location to check</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3>Action playbook</h3><span class="note" id="done">0 of 4 done</span></div>
+        <ul class="playbook" id="playbook">
+          <li><input type="checkbox" id="a1"><label for="a1"><b>Hold the payment</b><span class="d">Block the transfer pending manual review.</span></label><span class="when">now</span></li>
+          <li><input type="checkbox" id="a2"><label for="a2"><b>Verify the sender separately</b><span class="d">Call a number you already trust. Don't use one from the message.</span></label><span class="when">now</span></li>
+          <li><input type="checkbox" id="a3"><label for="a3"><b>Preserve the evidence</b><span class="d">Keep the original file, the message headers and this report.</span></label><span class="when">today</span></li>
+          <li><input type="checkbox" id="a4"><label for="a4"><b>Report the attempt</b><span class="d">Notify your security team and the platform that delivered it.</span></label><span class="when">today</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section class="view" id="v-history">
+  <div class="page-head"><div><div class="eyebrow">Scan archive · sample data</div><h1>Every case, on record.</h1></div></div>
+  <div class="panel">
+    <div class="filters" id="filters">
+      <button class="chip" type="button" data-f="ALL" aria-pressed="true">All tiers</button>
+      <button class="chip" type="button" data-f="CRITICAL" aria-pressed="false">Critical</button>
+      <button class="chip" type="button" data-f="HIGH" aria-pressed="false">High</button>
+      <button class="chip" type="button" data-f="MEDIUM" aria-pressed="false">Medium</button>
+      <button class="chip" type="button" data-f="LOW" aria-pressed="false">Low</button>
+      <input class="search" id="search" type="search" placeholder="Search file or case" aria-label="Search file or case">
+    </div>
+    <div class="table-wrap"><table id="history"><thead><tr><th>Media</th><th>Case</th><th>Verdict</th><th>Score</th><th>Risk tier</th><th>Scanned</th></tr></thead><tbody></tbody></table></div>
+    <p class="empty" id="empty" hidden>No scans match. Clear the search or pick another tier.</p>
+  </div>
+</section>
+
+<!-- ================= OBSERVATORY ================= -->
+<section class="view" id="v-observatory">
+  <div class="page-head"><div><div class="eyebrow">Analytics · last 14 days · sample data</div><h1>The observatory.</h1></div></div>
+  <div class="stats">
+    <div class="panel stat"><div class="eyebrow">Media examined</div><div class="n">1,284</div><p>186 more than the previous 14 days</p></div>
+    <div class="panel stat"><div class="eyebrow">Flagged as fake</div><div class="n">31%</div><p>398 scans</p></div>
+    <div class="panel stat"><div class="eyebrow">Critical cases</div><div class="n">92</div><p>Payment or identity risk</p></div>
+    <div class="panel stat"><div class="eyebrow">Median scan time</div><div class="n">6.4s</div><p>All media types</p></div>
+  </div>
+  <div class="two">
+    <div class="panel"><div class="panel-head"><h3>Scans per day</h3><span class="note">16 to 29 Nov</span></div><div class="chart" id="dayChart"></div></div>
+    <div class="panel"><div class="panel-head"><h3>Risk distribution</h3><span class="note">1,284 scans</span></div>
+      <div class="dist" role="img" aria-label="Low 758, medium 228, high 206, critical 92"><div class="LOW" style="flex:758"></div><div class="MEDIUM" style="flex:228"></div><div class="HIGH" style="flex:206"></div><div class="CRITICAL" style="flex:92"></div></div>
+      <ul class="legend">
+        <li><span class="tier LOW">LOW</span><span>758 · 59%</span></li>
+        <li><span class="tier MEDIUM">MEDIUM</span><span>228 · 18%</span></li>
+        <li><span class="tier HIGH">HIGH</span><span>206 · 16%</span></li>
+        <li><span class="tier CRITICAL">CRITICAL</span><span>92 · 7%</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="two">
+    <div class="panel"><div class="panel-head"><h3>Flagged rate by media type</h3></div>
+      <div class="rate"><div><span>Video</span><span class="note">44% of 212</span></div><div class="meter"><span style="width:44%"></span></div></div>
+      <div class="rate"><div><span>Audio</span><span class="note">33% of 341</span></div><div class="meter"><span style="width:33%"></span></div></div>
+      <div class="rate"><div><span>Image</span><span class="note">26% of 731</span></div><div class="meter"><span style="width:26%"></span></div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Top scam signals</h3><span class="note">matches</span></div>
+      <ul class="legend"><li><span>“verify your account”</span><span>64</span></li><li><span>“send money”</span><span>51</span></li><li><span>“OTP”</span><span>47</span></li><li><span>“you've won”</span><span>19</span></li></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SYSTEM ================= -->
+<section class="view" id="v-system">
+  <div class="page-head"><div><div class="eyebrow">Visual language</div><h1>Pearl, ink and evidence.</h1></div><p class="lede">The interface stays quiet. Bright colour appears only when it carries a finding.</p></div>
+  <div class="panel"><div class="panel-head"><h3>Foundation</h3><span class="note">Use the theme button to compare Abyss and Marble</span></div>
+    <div class="swatches">
+      <div class="sw" style="--s:var(--bg)"><div></div><p>Ground<span data-var="--bg"></span></p></div>
+      <div class="sw" style="--s:var(--panel)"><div></div><p>Panel<span data-var="--panel"></span></p></div>
+      <div class="sw" style="--s:var(--ink)"><div></div><p>Ink<span data-var="--ink"></span></p></div>
+      <div class="sw" style="--s:var(--accent)"><div></div><p>Orchid accent<span data-var="--accent"></span></p></div>
+      <div class="sw" style="--s:var(--nacre)"><div></div><p>Nacre<span>brand and main action</span></p></div>
+    </div>
+  </div>
+  <div class="panel section-gap"><div class="panel-head"><h3>Risk and evidence</h3><span class="note">Risk always carries a text label</span></div>
+    <div class="swatches">
+      <div class="sw" style="--s:var(--low)"><div></div><p>Low<span data-var="--low"></span></p></div>
+      <div class="sw" style="--s:var(--med)"><div></div><p>Medium<span data-var="--med"></span></p></div>
+      <div class="sw" style="--s:var(--high)"><div></div><p>High<span data-var="--high"></span></p></div>
+      <div class="sw" style="--s:var(--crit)"><div></div><p>Critical<span data-var="--crit"></span></p></div>
+      <div class="sw" style="--s:var(--heat)"><div></div><p>Thermal ramp<span>model attention only</span></p></div>
+    </div>
+  </div>
+  <div class="panel section-gap"><div class="panel-head"><h3>Typography</h3></div>
+    <div class="type-row"><span class="note">Bodoni Moda<br>headlines, verdicts</span><span style="font:italic 400 clamp(40px,5vw,64px)/1.05 var(--serif)">Manipulated. 91</span></div>
+    <div class="type-row"><span class="note">Instrument Sans<br>interface, body</span><span style="font-size:20px">Verify the sender through a separate, trusted channel.</span></div>
+    <div class="type-row"><span class="note">IBM Plex Mono<br>evidence, timestamps</span><span style="font:15px var(--mono)">APH-0417 · 00:09 · Lavf60.16.100 · 0.91</span></div>
+  </div>
+  <div class="panel section-gap"><div class="panel-head"><h3>Controls and tags</h3></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><button class="btn primary" type="button">Main action →</button><button class="btn" type="button">Second action</button><span class="tier LOW">LOW</span><span class="tier MEDIUM">MEDIUM</span><span class="tier HIGH">HIGH</span><span class="tier CRITICAL">CRITICAL</span></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap note">Design preview. All cases, scores and counts are invented sample data. The portrait is generated by code and shows no real person.</div></footer>
+
+<script>
+const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)];
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cssVar=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- contour portrait: a code-built height field drawn as engraved lines ---------- */
+const g=(u,v,a,b,su,sv)=>Math.exp(-(((u-a)/su)**2)-(((v-b)/sv)**2));
+const step=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+function halfW(v){if(v<-1.08||v>1.04)return 0;const b=v<0?1.08:1.04;return .74*Math.sqrt(Math.max(0,1-Math.abs(v/b)**2.3))*(1-.2*Math.max(0,v)**1.6)}
+function faceZ(u,v){
+  const w=halfW(v); let z=0;
+  if(w>0&&Math.abs(u)<w){
+    const edge=Math.pow(1-(u/w)**2,.5);
+    z=.5*edge*step(1.08,.55,Math.abs(v));
+    let f=0;
+    for(const s of[-1,1]){
+      f+=.075*g(u,v,s*.29,-.21,.23,.055)-.15*g(u,v,s*.29,-.085,.17,.085)+.085*g(u,v,s*.29,-.06,.115,.052)
+        -.04*g(u,v,s*.29,-.052,.12,.011)-.022*g(u,v,s*.29,-.115,.14,.011)+.05*g(u,v,s*.44,.14,.17,.15)+.075*g(u,v,s*.095,.285,.055,.045);
+    }
+    f+=.17*Math.exp(-((u/.062)**2))*step(-.2,.24,v)*step(.34,.25,v)+.12*g(u,v,0,.255,.085,.06)-.06*g(u,v,0,.355,.12,.026)
+      +.088*g(u,v,0,.485,.19,.034)-.026*g(u,v,0,.455,.03,.03)-.1*g(u,v,0,.532,.21,.012)+.1*g(u,v,0,.59,.15,.04)-.055*g(u,v,0,.675,.17,.034)+.085*g(u,v,0,.84,.19,.09);
+    z+=f*Math.min(1,edge*1.6);
+  }
+  /* neck */
+  if(v>.7&&Math.abs(u)<.34)z=Math.max(z,.2*Math.sqrt(1-(u/.34)**2)*step(.7,.95,v));
+  return z;
+}
+/* hair falls in slow waves around the face, a nod to sea foam */
+function hairZ(u,v){
+  const r=Math.hypot(u/1.02,(v+.2)/1.2), out=Math.max(0,Math.abs(u)-halfW(Math.min(v,.9))*.96);
+  const m=step(1.18,.82,r)*Math.max(step(0,.12,out),step(-.74,-.98,v));
+  return m*(.12+.05*Math.sin(u*13+Math.sin(v*5.2)*2.6)+.025*Math.sin(v*17+u*7));
+}
+const H=(u,v)=>Math.max(faceZ(u,v),hairZ(u,v));
+/* tone map: darkens brows, lids, irises, nostrils and lips so the engraved features read clearly */
+function tone(u,v){
+  let d=0,hi=0;
+  for(const s of[-1,1]){
+    const a=(u*s-.3)/.19, b=(u*s-.29)/.135;
+    if(Math.abs(a)<1.25)d+=.9*Math.exp(-(((v-(-.222+.045*a*a+.012*a))/.026)**2))*step(1.25,.7,Math.abs(a));
+    if(Math.abs(b)<1.15){
+      const fade=step(1.15,.8,Math.abs(b));
+      d+=fade*(.96*Math.exp(-(((v-(-.083+.038*b*b))/.015)**2))+.5*Math.exp(-(((v-(-.022-.026*b*b))/.011)**2))+.4*Math.exp(-(((v-(-.135+.045*b*b))/.012)**2)));
+    }
+    const r=Math.hypot(u-s*.29,v+.05);
+    d+=.9*step(.05,.034,r);
+    hi+=g(u,v,s*.29-.016,-.064,.012,.012);
+    d+=.75*g(u,v,s*.062,.322,.036,.016);
+  }
+  const m=u/.215;
+  if(Math.abs(m)<1.1){
+    const fade=step(1.1,.82,Math.abs(m)), mid=.535-.012*Math.cos(m*Math.PI*1.5)*(1-m*m);
+    d+=fade*.97*Math.exp(-(((v-mid)/.013)**2));
+    const top=.475+.052*m*m-.016*Math.exp(-((m/.16)**2))+.012*Math.exp(-(((Math.abs(m)-.34)/.2)**2))*-1;
+    d+=fade*(v>top&&v<mid?.38:0);
+    d+=fade*.45*Math.exp(-(((v-(.652-.085*m*m))/.017)**2));
+  }
+  return Math.max(.04,1-Math.min(.96,d))+hi*.9;
+}
+const heatAt=(u,v)=>Math.min(1,
+  .98*g(u,v,-.3,-.075,.17,.1)+.72*g(u,v,.31,-.08,.14,.085)+.82*g(u,v,.04,.55,.19,.09)+
+  .95*g(u,v,.5,.56,.09,.24)+.62*g(u,v,.34,.78,.14,.09)+.38*g(u,v,-.12,-.78,.32,.07));
+const STOPS=[[0,[122,100,214]],[.22,[123,35,130]],[.42,[200,62,115]],[.62,[245,119,79]],[.82,[253,186,92]],[1,[252,243,176]]];
+const LSTOPS=[[0,[120,104,190]],[.22,[105,30,125]],[.42,[180,40,100]],[.62,[215,75,35]],[.82,[205,115,0]],[1,[150,75,0]]];
+function ramp(t,s){for(let i=1;i<s.length;i++)if(t<=s[i][0]){const[a,ca]=s[i-1],[b,cb]=s[i],k=(t-a)/(b-a);return ca.map((c,j)=>Math.round(c+(cb[j]-c)*k))}return s[s.length-1][1]}
+
+const U=1.12, VT=-1.38, VB=1.34; /* model-space window */
+function Specimen(el,opts){
+  const cv=$('canvas',el), ctx=cv.getContext('2d'), base=document.createElement('canvas'), hot=document.createElement('canvas');
+  const marks=$$('.finding',el);
+  let W=0,Ht=0,scale=1,mode=opts.mode,strength=.85,px=null,py=null,lastMove=-1e9;
+  const sx=u=>W/2+u*scale, sy=v=>Ht/2+(v-(VT+VB)/2)*scale;
+  function paint(target,thermal){
+    target.width=cv.width;target.height=cv.height;
+    const c=target.getContext('2d');c.scale(cv.width/W,cv.height/Ht);
+    const light=document.documentElement.dataset.theme==='light';
+    const ink=light?[40,28,78]:[232,224,252];
+    const rows=Math.round(Math.min(156,Math.max(104,Ht/3.9))), cols=250, lift=.17;
+    c.lineCap='round';
+    for(let r=0;r<=rows;r++){
+      const v=VT+(VB-VT)*r/rows;let ox=0,oy=0;
+      for(let i=0;i<=cols;i++){
+        const u=-U+2*U*i/cols, z=H(u,v), x=sx(u), y=sy(v-z*lift);
+        if(i){
+          const e=.012, dx=(H(u+e,v)-H(u-e,v))/(2*e), dy=(H(u,v+e)-H(u,v-e))/(2*e);
+          const n=Math.hypot(dx,dy,1), lam=Math.max(0,(dx*.55+dy*.52+.66)/n);
+          const body=step(0,.09,z), shade=light?1-lam*.8:lam;
+          const t=faceZ(u,v)>.02?tone(u,v):1, ton=light?(t<1?1+(1-t)*1.1:1):t;
+          let a=(.1+.82*Math.pow(shade,1.35))*body+.07*(1-body), col=ink, lw=.4+1.15*shade*body;
+          a=Math.min(1,a*ton);lw*=light?Math.min(1.6,ton):.35+.65*Math.min(1.3,t);
+          const edge=step(U,U*.62,Math.abs(u));
+          if(thermal){const h=Math.min(1,heatAt(u,v)*1.18)*body, keep=Math.min(1,ton+(1-Math.min(1,ton))*h);col=ramp(h,light?LSTOPS:STOPS);a=Math.min(1,(.2+.42*shade)*keep+h*1.3)*(body*.94+.06);lw=.5+Math.max(1.9*Math.pow(h,.8),.75*shade*keep)}
+          c.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},${(a*edge).toFixed(3)})`;c.lineWidth=lw*Math.max(.75,scale/240);
+          c.beginPath();c.moveTo(ox,oy);c.lineTo(x,y);c.stroke();
+        }
+        ox=x;oy=y;
+      }
+    }
+  }
+  function resize(){
+    const b=el.getBoundingClientRect();if(!b.width)return;
+    W=b.width;Ht=b.height;const d=Math.min(2,devicePixelRatio||1);
+    cv.width=W*d;cv.height=Ht*d;scale=Math.max(W/(2*U),Ht/(VB-VT))*.98;
+    paint(base,false);paint(hot,true);draw(performance.now());
+  }
+  function draw(t){
+    if(!W)return;
+    const d=cv.width/W;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.drawImage(base,0,0);
+    let lx=null,ly=null,R=Math.min(W,Ht)*.2;
+    if(mode==='heat'){ctx.globalAlpha=strength;ctx.drawImage(hot,0,0);ctx.globalAlpha=1}
+    if(mode==='lens'){
+      if(t-lastMove<2600){lx=px;ly=py}
+      else if(calm){lx=sx(-.24);ly=sy(-.05)}
+      else{lx=sx(.38*Math.sin(t/2300));ly=sy(.22+.52*Math.sin(t/3400-1.1))}
+      ctx.save();ctx.scale(d,d);ctx.beginPath();ctx.arc(lx,ly,R,0,7);ctx.clip();
+      ctx.clearRect(lx-R,ly-R,2*R,2*R);ctx.fillStyle='rgba(120,70,190,.10)';ctx.fillRect(lx-R,ly-R,2*R,2*R);
+      ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=strength<.15?.15:1;ctx.drawImage(hot,0,0);ctx.restore();ctx.globalAlpha=1;
+      ctx.save();ctx.scale(d,d);ctx.strokeStyle=cssVar('--ink');ctx.globalAlpha=.7;ctx.lineWidth=1;
+      ctx.beginPath();ctx.arc(lx,ly,R,0,7);ctx.stroke();
+      for(let k=0;k<4;k++){const a=k*Math.PI/2;ctx.beginPath();ctx.moveTo(lx+Math.cos(a)*(R-7),ly+Math.sin(a)*(R-7));ctx.lineTo(lx+Math.cos(a)*(R+7),ly+Math.sin(a)*(R+7));ctx.stroke()}
+      ctx.restore();
+    }
+    marks.forEach(m=>{
+      const mx=sx(+m.dataset.x), my=sy(+m.dataset.y-H(+m.dataset.x,+m.dataset.y)*.17);
+      m.style.left=mx+'px';m.style.top=my+'px';
+      m.style.opacity=mode==='heat'?(strength>.3?1:0):mode==='lens'&&Math.hypot(mx-lx,my-ly)<R*.8?1:0;
+    });
+  }
+  el.addEventListener('pointermove',e=>{const b=el.getBoundingClientRect();px=e.clientX-b.left;py=e.clientY-b.top;lastMove=performance.now();if(calm)draw(lastMove)});
+  new ResizeObserver(resize).observe(el);
+  return{el,resize,draw,setMode(m){mode=m;draw(performance.now())},setStrength(s){strength=s;draw(performance.now())},get mode(){return mode}};
+}
+const heroS=Specimen($('#heroSpec'),{mode:'lens'}), caseS=Specimen($('#caseSpec'),{mode:'heat'}), specimens=[heroS,caseS];
+(function loop(t){if(!calm)specimens.forEach(s=>{if(s.mode==='lens'&&s.el.offsetParent)s.draw(t)});requestAnimationFrame(loop)})(0);
+
+$$('.layers button').forEach(b=>b.onclick=()=>{$$('.layers button').forEach(x=>x.setAttribute('aria-pressed',x===b));caseS.setMode(b.dataset.mode)});
+$('#heatRange').oninput=e=>{$('#heatVal').textContent=e.target.value+'%';caseS.setStrength(e.target.value/100)};
+
+/* ---------- routing + theme ---------- */
+const VIEWS=['analyze','report','history','observatory','system'];
+function route(){
+  const h=location.hash.slice(1), name=VIEWS.includes(h)?h:'analyze';
+  $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+name));
+  $$('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+name?'page':'false'));
+  scrollTo({top:0,behavior:'instant'});
+  requestAnimationFrame(()=>specimens.forEach(s=>s.el.offsetParent&&s.resize()));
+}
+addEventListener('hashchange',route);
+function labels(){$$('[data-var]').forEach(s=>s.textContent=cssVar(s.dataset.var))}
+$('#themeBtn').onclick=()=>{
+  const r=document.documentElement, light=r.dataset.theme!=='light';
+  r.dataset.theme=light?'light':'dark';$('#themeBtn').textContent=light?'Abyss theme':'Marble theme';
+  labels();specimens.forEach(s=>s.el.offsetParent&&s.resize());
+};
+
+/* ---------- sample scan ---------- */
+const LOG=['frames: 24 extracted · audio: 24.0 s separated','face model: 19/24 frames likely synthetic · voice model: likely cloned','heatmap ready · 2 metadata anomalies · 4 scam phrases','fused risk 91/100 → CRITICAL','report written. Opening case APH-0417…'];
+let busy=false;
+function runScan(){
+  if(busy)return;busy=true;const li=$$('#steps li');li.forEach(x=>x.className='');let i=0;
+  $('#pipeState').textContent='Examining sample file';$('#steps').scrollIntoView({block:'center'});
+  (function next(){
+    if(i>0){li[i-1].className='done'}
+    if(i<li.length){li[i].className='active';$('#log').textContent='› '+LOG[i];i++;setTimeout(next,850)}
+    else{busy=false;$('#pipeState').textContent='Complete';setTimeout(()=>{if(!location.hash||location.hash==='#analyze')location.hash='report'},500)}
+  })();
+}
+$('#runBtn').onclick=runScan;
+const picked=n=>{$('#dropTitle').textContent=n+' selected. Preview runs the sample case.';runScan()};
+$('#fileIn').onchange=e=>e.target.files[0]&&picked(e.target.files[0].name);
+$('#urlBtn').onclick=()=>{const v=$('#urlIn').value.trim();v?picked('Link'):$('#urlIn').focus()};
+const drop=$('#drop');
+['dragover','dragenter'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>e.dataTransfer.files[0]&&picked(e.dataTransfer.files[0].name));
+
+/* ---------- charts ---------- */
+function lineChart(host,data,o){
+  const W=640,Ht=210,L=34,R=10,T=14,B=26;
+  const x=i=>L+(W-L-R)*i/(data.length-1), y=v=>T+(Ht-T-B)*(1-v/o.max);
+  const d=data.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  let s=`<svg viewBox="0 0 ${W} ${Ht}" role="img" aria-label="${o.label}"><defs><linearGradient id="${host.id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${o.color};stop-opacity:.32"/><stop offset="1" style="stop-color:${o.color};stop-opacity:0"/></linearGradient></defs>`;
+  o.ticks.forEach(t=>s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)"/><text x="${L-8}" y="${y(t)+3}" text-anchor="end">${t}</text>`);
+  o.xl.forEach(([i,t])=>s+=`<text x="${x(i)}" y="${Ht-6}" text-anchor="${i===0?'start':i===data.length-1?'end':'middle'}">${t}</text>`);
+  if(o.threshold)s+=`<line x1="${L}" x2="${W-R}" y1="${y(o.threshold)}" y2="${y(o.threshold)}" style="stroke:var(--ink-3);stroke-dasharray:3 5"/>`;
+  s+=`<path d="${d}L${x(data.length-1)} ${y(0)}L${x(0)} ${y(0)}Z" style="fill:url(#${host.id}g)"/><path d="${d}" style="fill:none;stroke:${o.color};stroke-width:2;stroke-linejoin:round"/><circle cx="${x(data.length-1)}" cy="${y(data.at(-1))}" r="4" style="fill:${o.color};stroke:var(--panel);stroke-width:2"/><line class="cx" y1="${T}" y2="${Ht-B}" style="stroke:var(--ink-3);opacity:0"/><circle class="dot" r="5" style="fill:${o.color};stroke:var(--panel);stroke-width:2;opacity:0"/></svg><div class="tip"></div>`;
+  host.innerHTML=s;
+  const svg=$('svg',host),tip=$('.tip',host),cx=$('.cx',host),dot=$('.dot',host);
+  svg.addEventListener('pointermove',e=>{
+    const b=svg.getBoundingClientRect(), i=Math.max(0,Math.min(data.length-1,Math.round(((e.clientX-b.left)/b.width*W-L)/(W-L-R)*(data.length-1))));
+    cx.setAttribute('x1',x(i));cx.setAttribute('x2',x(i));dot.setAttribute('cx',x(i));dot.setAttribute('cy',y(data[i]));cx.style.opacity=dot.style.opacity=1;
+    tip.textContent=o.fmt(i,data[i]);tip.style.left=Math.max(70,Math.min(b.width-70,x(i)/W*b.width))+'px';tip.style.top=y(data[i])/Ht*b.height+'px';tip.style.opacity=1;
+  });
+  svg.addEventListener('pointerleave',()=>{tip.style.opacity=cx.style.opacity=dot.style.opacity=0});
+}
+lineChart($('#frameChart'),[31,38,44,62,71,79,83,88,90,93,96,98,95,92,89,94,91,86,78,69,57,46,72,81],{max:100,ticks:[0,50,100],threshold:50,color:'var(--crit)',label:'Face synthetic score for 24 key frames, peaking at 98 near 11 seconds',xl:[[0,'00:00'],[11,'00:11'],[23,'00:23']],fmt:(i,v)=>`00:${String(i).padStart(2,'0')} · score ${v}`});
+const days=[61,74,69,82,95,48,52,88,97,104,91,118,142,163];
+lineChart($('#dayChart'),days,{max:180,ticks:[0,60,120,180],color:'var(--accent)',label:'Scans per day from 16 to 29 November',xl:[[0,'16 Nov'],[7,'23 Nov'],[13,'29 Nov']],fmt:(i,v)=>`${16+i} Nov · ${v} scans`});
+
+/* ---------- audio ---------- */
+const wave=$('#wave'), N=96, DUR=24;
+for(let i=0;i<N;i++){
+  const t=i/N*DUR, a=12+Math.abs(Math.sin(i*1.7)*Math.sin(i*.23+1))*78+(i*37%11);
+  const b=document.createElement('i');b.style.height=Math.min(100,a)+'%';
+  if((t>6.4&&t<8)||(t>10&&t<12)||(t>15&&t<17.2)||(t>20.8&&t<22))b.className='flag';
+  wave.append(b);
+}
+let pos=0,timer=null;
+function seek(t){
+  pos=Math.max(0,Math.min(DUR,t));
+  $$('i',wave).forEach((b,i)=>b.classList.toggle('played',i/N*DUR<pos));
+  const li=$$('#lines li');li.forEach((l,i)=>l.classList.toggle('now',pos>0&&pos>=+l.dataset.t&&(!li[i+1]||pos<+li[i+1].dataset.t)));
+}
+function stop(){clearInterval(timer);timer=null;$('#playBtn').textContent='▶';$('#playBtn').ariaLabel='Play'}
+$('#playBtn').onclick=()=>{
+  if(timer)return stop();if(pos>=DUR)seek(0);
+  $('#playBtn').textContent='❚❚';$('#playBtn').ariaLabel='Pause';
+  timer=setInterval(()=>{seek(pos+.25);if(pos>=DUR)stop()},250);
+};
+wave.onclick=e=>{const b=wave.getBoundingClientRect();seek((e.clientX-b.left)/b.width*DUR)};
+$$('#lines li').forEach(l=>l.onclick=()=>seek(+l.dataset.t+.1));
+$$('[data-go]').forEach(b=>b.onclick=()=>$('#'+b.dataset.go).scrollIntoView({block:'center'}));
+$('#playbook').onchange=()=>$('#done').textContent=`${$$('#playbook input:checked').length} of 4 done`;
+
+/* ---------- history ---------- */
+const ROWS=[
+ ['VID','urgent_wire_request.mp4','APH-0417','Fake',91,'CRITICAL','29 Nov, 14:08'],
+ ['IMG','kyc_selfie_8821.jpg','APH-0416','Fake',77,'HIGH','29 Nov, 13:41'],
+ ['AUD','voicemail_bank.wav','APH-0415','Fake',86,'CRITICAL','29 Nov, 11:02'],
+ ['IMG','profile_photo.png','APH-0414','Real',12,'LOW','28 Nov, 19:27'],
+ ['VID','campaign_clip.mov','APH-0413','Uncertain',54,'MEDIUM','28 Nov, 16:10'],
+ ['AUD','interview_take2.mp3','APH-0412','Real',8,'LOW','28 Nov, 09:55'],
+ ['IMG','id_card_scan.jpg','APH-0411','Fake',69,'HIGH','27 Nov, 21:14'],
+ ['IMG','product_review_face.jpg','APH-0410','Uncertain',47,'MEDIUM','27 Nov, 15:33']];
+let tier='ALL';
+function table(){
+  const q=$('#search').value.toLowerCase();
+  const r=ROWS.filter(r=>(tier==='ALL'||r[5]===tier)&&(r[1]+r[2]).toLowerCase().includes(q));
+  $('#history tbody').innerHTML=r.map(r=>`<tr tabindex="0"><td><div class="file"><span class="glyph">${r[0]}</span>${r[1]}</div></td><td class="m">${r[2]}</td><td>${r[3]}</td><td class="m">${r[4]}</td><td><span class="tier ${r[5]}">${r[5]}</span></td><td class="m">${r[6]}</td></tr>`).join('');
+  $('#empty').hidden=r.length>0;
+}
+$('#filters').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;tier=c.dataset.f;$$('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));table()};
+$('#search').oninput=table;
+$('#history tbody').onclick=()=>location.hash='report';
+$('#history tbody').onkeydown=e=>{if(e.key==='Enter')location.hash='report'};
+table();labels();route();
+document.fonts&&document.fonts.ready.then(()=>specimens.forEach(s=>s.el.offsetParent&&s.resize()));
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+model_path:
+  audio: models/audio_model
+  image: models/image_model/EfficientnetV2_model.pth
+  face_landmarker: models/face_landmarker.task
+  synthetic: models/synthetic_model
+
+# AI-image examiner: haywoodsloan/ai-image-detector-deploy (Apache-2.0).
+# On 11 real photos, plus recompressed and resized copies, the highest raw score was 0.826,
+# so 0.90 gave no false alarms there. That is a small sample; re-check on more real photos.
+synthetic_detector:
+  threshold: 0.90
+
+audio_labels:
+  real_index: 0
+  fake_index: 1
+  verified: true
+
+test_data_dir: data/test_data
+scans_dir: data/scans
+db_path: data/aphrodite.db
+
+fusion:
+  weights:
+    face: 0.40
+    voice: 0.35
+    scam: 0.15
+    metadata: 0.10
+  thresholds:
+    low: 30
+    medium: 55
+    high: 80

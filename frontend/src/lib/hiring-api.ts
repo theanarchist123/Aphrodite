@@ -14,6 +14,7 @@ async function parseErr(res: Response): Promise<never> {
   try {
     const body = (await res.json()) as {
       error?: { code: string; message: string; hint?: string }
+      detail?: string
     }
     if (body?.error) {
       throw new ApiClientError(
@@ -22,6 +23,9 @@ async function parseErr(res: Response): Promise<never> {
         body.error.message,
         body.error.hint ?? '',
       )
+    }
+    if (typeof body?.detail === 'string' && body.detail) {
+      throw new ApiClientError(res.status, 'http_error', `${body.detail} (${res.status})`)
     }
   } catch (e) {
     if (e instanceof ApiClientError) throw e

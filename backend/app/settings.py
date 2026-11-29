@@ -140,6 +140,32 @@ class Settings(BaseSettings):
             },
         )
 
+    @property
+    def hiring_config(self) -> dict[str, Any]:
+        return self.yaml_config.get(
+            "hiring",
+            {
+                "thresholds": {
+                    "face_match": 0.75,
+                    "face_mismatch": 0.55,
+                    "voice_match": 0.70,
+                    "voice_mismatch": 0.45,
+                },
+                "quality": {
+                    "min_face_width_px": 80,
+                    "min_blur_variance": 40.0,
+                    "min_speech_seconds": 10.0,
+                },
+                "retention_days_after_decision": 30,
+            },
+        )
+
+    @property
+    def hiring_dir(self) -> Path:
+        path = (self.scans_dir.parent / "hiring").resolve()
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
     def configured_llm_providers(self) -> list[str]:
         providers: list[str] = []
         if self.groq_api_key.strip():

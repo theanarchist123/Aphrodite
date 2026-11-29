@@ -29,3 +29,15 @@ fusion:
     low: 30
     medium: 55
     high: 80
+
+hiring:
+  thresholds:
+    face_match: 0.75
+    face_mismatch: 0.55
+    voice_match: 0.70
+    voice_mismatch: 0.45
+  quality:
+    min_face_width_px: 80
+    min_blur_variance: 40.0
+    min_speech_seconds: 10.0
+  retention_days_after_decision: 30

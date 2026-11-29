@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 MediaType = Literal["image", "audio", "video"]
 ScanStatus = Literal["queued", "running", "complete", "failed"]
-ScanStage = Literal["separate", "detect", "examine", "fuse", "report"]
+ScanStage = Literal["separate", "detect", "examine", "fuse", "report", "embed", "match"]
 RiskTier = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 # "Authentic" is kept only so that reports saved earlier still load
 VerdictHeadline = Literal[

@@ -18,6 +18,9 @@ const AboutPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import('@/routes/notfound/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 )
+const ComparePage = lazy(() =>
+  import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
+)
 
 function RouteFallback() {
   return (
@@ -64,6 +67,30 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<RouteFallback />}>
             <AboutPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'hiring',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ComparePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'hiring/compare',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ComparePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'hiring/c/:id/compare/:a/:b',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ComparePage />
           </Suspense>
         ),
       },

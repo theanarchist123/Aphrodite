@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.actions import router as actions_router
 from app.api.analyze import router as analyze_router
+from app.api.candidates import router as hiring_router
 from app.api.history import router as history_router
 from app.api.ingest import router as ingest_router
 from app.api.legacy import router as legacy_router
@@ -111,6 +112,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     application.include_router(actions_router)
     application.include_router(history_router)
     application.include_router(ingest_router)
+    application.include_router(hiring_router)
     application.include_router(media_router)
     application.include_router(legacy_router)
     return application

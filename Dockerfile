@@ -20,11 +20,12 @@ RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
        torch torchvision torchaudio \
     && pip install --no-cache-dir \
-       aiosqlite av exifread fastapi faster-whisper filetype google-genai \
+       aiosqlite av exifread fastapi faster-whisper filetype fpdf2 google-genai \
        grad-cam httpx imageio-ffmpeg mediapipe "numpy<2.3" opencv-python-headless \
        pillow pydantic pydantic-settings python-dotenv python-multipart \
-       python-ulid pyyaml soundfile sse-starlette starlette timm transformers \
-       "uvicorn[standard]"
+       python-ulid pyyaml soundfile speechbrain sse-starlette starlette timm transformers \
+       "uvicorn[standard]" \
+    && pip install --no-cache-dir --no-deps facenet-pytorch
 
 COPY backend/app ./app
 COPY backend/config.yaml ./config.yaml

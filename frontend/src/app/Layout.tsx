@@ -4,6 +4,7 @@ import { useTheme } from '@/lib/theme'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Analyze', end: true },
+  { to: '/hiring', label: 'Hiring', end: false },
   { to: '/history', label: 'History', end: false },
   { to: '/observatory', label: 'Observatory', end: false },
   { to: '/about', label: 'About', end: false },

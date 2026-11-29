@@ -22,6 +22,8 @@ class ModelRegistry:
     face_landmarker: Any = None
     synthetic_model: Any = None
     synthetic_processor: Any = None
+    face_embedder: Any = None
+    voice_embedder: Any = None
     load_errors: dict[str, str] = field(default_factory=dict)
 
     def status(self) -> dict[str, bool]:
@@ -31,6 +33,8 @@ class ModelRegistry:
             "whisper": self.whisper_model is not None,
             "face_landmarker": self.face_landmarker is not None,
             "synthetic": self.synthetic_model is not None,
+            "face_embedder": self.face_embedder is not None,
+            "voice_embedder": self.voice_embedder is not None,
         }
 
     def load_core_models(self, settings: Settings) -> None:
@@ -109,6 +113,37 @@ class ModelRegistry:
             except Exception:
                 pass
             self.face_landmarker = None
+
+    def ensure_face_embedder(self) -> Any:
+        if self.face_embedder is not None:
+            return self.face_embedder
+        try:
+            from facenet_pytorch import InceptionResnetV1
+
+            model = InceptionResnetV1(pretrained="vggface2").eval().to(self.device)
+            self.face_embedder = model
+        except Exception as exc:
+            self.load_errors["face_embedder"] = str(exc)
+            logger.warning("Face embedder load failed: %s", exc)
+        return self.face_embedder
+
+    def ensure_voice_embedder(self, cache_dir: str | None = None) -> Any:
+        if self.voice_embedder is not None:
+            return self.voice_embedder
+        try:
+            from speechbrain.inference.speaker import EncoderClassifier
+
+            kwargs: dict[str, Any] = {
+                "source": "speechbrain/spkrec-ecapa-voxceleb",
+                "run_opts": {"device": str(self.device)},
+            }
+            if cache_dir:
+                kwargs["savedir"] = cache_dir
+            self.voice_embedder = EncoderClassifier.from_hparams(**kwargs)
+        except Exception as exc:
+            self.load_errors["voice_embedder"] = str(exc)
+            logger.warning("Voice embedder load failed: %s", exc)
+        return self.voice_embedder
 
 
 def create_registry(settings: Settings) -> ModelRegistry:

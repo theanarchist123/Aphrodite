@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   getCandidate,
   overrideStageSpeaker,
@@ -9,6 +9,7 @@ import {
   verifyReferee,
 } from '@/lib/hiring-api'
 import type { ConsentMethod, HiringStageKind } from '@/lib/hiring-types'
+import { Brief } from '@/components/hiring/Brief'
 import { ConsentSeal } from '@/components/hiring/ConsentSeal'
 import { IdentityThread } from '@/components/hiring/IdentityThread'
 import { PassportStamp } from '@/components/hiring/PassportStamp'
@@ -18,6 +19,7 @@ import { Panel } from '@/components/ui/Panel'
 
 export function CandidateCasePage() {
   const { id = '' } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const qc = useQueryClient()
 
   const query = useQuery({
@@ -462,6 +464,15 @@ export function CandidateCasePage() {
           </form>
         </Panel>
       </div>
+
+      <Brief
+        candidate={c}
+        onUpdated={(next) => qc.setQueryData(['hiring-candidate', id], next)}
+        onDeleted={() => {
+          qc.invalidateQueries({ queryKey: ['hiring-candidates'] })
+          navigate('/hiring')
+        }}
+      />
     </div>
   )
 }

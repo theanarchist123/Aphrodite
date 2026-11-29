@@ -66,6 +66,14 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                     for sid in expired:
                         await repo.delete_scan(sid)
                         shutil.rmtree(settings.scans_dir / sid, ignore_errors=True)
+                    expired_cands = await hiring_repo.find_expired_candidate_ids()
+                    for cid in expired_cands:
+                        await hiring_repo.delete_candidate_case(
+                            candidate_id=cid,
+                            hiring_dir=settings.hiring_dir,
+                            scans_dir=settings.scans_dir,
+                            actor="retention_worker",
+                        )
                 except asyncio.CancelledError:
                     break
                 except Exception as exc:

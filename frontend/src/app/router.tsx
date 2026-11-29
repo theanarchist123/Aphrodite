@@ -33,6 +33,11 @@ const CandidateCasePage = lazy(() =>
 const AlertsPage = lazy(() =>
   import('@/routes/hiring/AlertsPage').then((m) => ({ default: m.AlertsPage })),
 )
+const HiringObservatoryPage = lazy(() =>
+  import('@/routes/hiring/HiringObservatoryPage').then((m) => ({
+    default: m.HiringObservatoryPage,
+  })),
+)
 
 function RouteFallback() {
   return (
@@ -111,6 +116,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<RouteFallback />}>
             <AlertsPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'hiring/observatory',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <HiringObservatoryPage />
           </Suspense>
         ),
       },

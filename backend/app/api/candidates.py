@@ -1,7 +1,7 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from ulid import ULID
 
@@ -11,14 +11,17 @@ from app.hiring.consent import ensure_consent_active
 from app.hiring.embeddings import unpack_vector
 from app.hiring.matching import compare_modality_vectors
 from app.hiring.pipeline import override_stage_speaker_cluster
+from app.hiring.report import render_candidate_brief_pdf
 from app.hiring.schemas import (
     AlertReviewRequest,
     CandidateCase,
     CandidateCreateRequest,
+    CandidateResponseRequest,
     CandidateStatus,
     CompareResult,
     CompareSideSummary,
     ConsentCreateRequest,
+    DecisionRequest,
     DoppelgangerAlertRecord,
     HiringStageKind,
     SpeakerOverrideRequest,
@@ -471,3 +474,101 @@ async def review_doppelganger_alert(
             status_code=404,
         )
     return updated
+
+
+@router.get("/candidates/{candidate_id}/brief.pdf")
+async def export_candidate_brief_pdf(request: Request, candidate_id: str):
+    hiring_repo = request.app.state.hiring_repo
+    case = await hiring_repo.get_candidate(candidate_id)
+    if case is None:
+        raise AppError(
+            code="candidate_not_found",
+            message="This candidate case could not be found.",
+            hint="Check the candidate ID or return to the Hiring Board.",
+            status_code=404,
+        )
+    pdf_bytes = render_candidate_brief_pdf(case)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{case.ref}_brief.pdf"'},
+    )
+
+
+@router.post("/candidates/{candidate_id}/responses", response_model=CandidateCase)
+async def add_candidate_finding_response(
+    request: Request,
+    candidate_id: str,
+    body: CandidateResponseRequest,
+):
+    if not body.text.strip():
+        raise AppError(
+            code="empty_response",
+            message="Response text cannot be empty.",
+            hint="Provide a concise written note for this finding.",
+            status_code=400,
+        )
+    hiring_repo = request.app.state.hiring_repo
+    updated = await hiring_repo.add_candidate_response(
+        candidate_id=candidate_id,
+        finding_id=body.finding_id,
+        text=body.text,
+    )
+    if updated is None:
+        raise AppError(
+            code="candidate_not_found",
+            message="Candidate dossier not found.",
+            hint="Return to the Dossier Wall.",
+            status_code=404,
+        )
+    return updated
+
+
+@router.patch("/candidates/{candidate_id}/decision", response_model=CandidateCase)
+async def record_hiring_decision(
+    request: Request,
+    candidate_id: str,
+    body: DecisionRequest,
+):
+    settings = request.app.state.settings
+    hiring_repo = request.app.state.hiring_repo
+    days = int(settings.hiring_config.get("retention_days_after_decision", 30))
+    updated = await hiring_repo.record_decision(
+        candidate_id=candidate_id,
+        decision=body.decision,
+        actor=body.actor,
+        retention_days=days,
+    )
+    if updated is None:
+        raise AppError(
+            code="candidate_not_found",
+            message="Candidate dossier not found.",
+            hint="Return to the Dossier Wall.",
+            status_code=404,
+        )
+    return updated
+
+
+@router.delete("/candidates/{candidate_id}")
+async def delete_candidate_dossier(request: Request, candidate_id: str):
+    settings = request.app.state.settings
+    hiring_repo = request.app.state.hiring_repo
+    deleted = await hiring_repo.delete_candidate_case(
+        candidate_id=candidate_id,
+        hiring_dir=settings.hiring_dir,
+        scans_dir=settings.scans_dir,
+    )
+    if not deleted:
+        raise AppError(
+            code="candidate_not_found",
+            message="Candidate dossier not found.",
+            hint="It may already have been deleted.",
+            status_code=404,
+        )
+    return {"deleted": True, "candidate_id": candidate_id, "audit_preserved": True}
+
+
+@router.get("/hiring/stats")
+async def get_hiring_stats(request: Request):
+    hiring_repo = request.app.state.hiring_repo
+    return await hiring_repo.get_hiring_stats()

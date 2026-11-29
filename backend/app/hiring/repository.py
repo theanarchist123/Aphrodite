@@ -588,7 +588,7 @@ class HiringRepository:
         statuses, headline, summary, findings = evaluate_candidate_case(
             stages, links, doppelgangers
         )
-        return CandidateCase(
+        case = CandidateCase(
             id=crow["id"],
             ref=crow["ref"],
             display_name=crow["display_name"],
@@ -609,6 +609,10 @@ class HiringRepository:
             delete_after=crow["delete_after"],
             audit_log=audit_log,
         )
+        from app.hiring.playbook import build_hiring_playbook
+
+        case.playbook = build_hiring_playbook(case)
+        return case
 
     async def list_candidates(
         self,
@@ -839,3 +843,203 @@ class HiringRepository:
             note=note.strip(),
             created_at=row["created_at"],
         )
+
+    async def add_candidate_response(
+        self, candidate_id: str, finding_id: str, text: str
+    ) -> CandidateCase | None:
+        exists = await (
+            await self.conn.execute("SELECT id FROM candidates WHERE id = ?", (candidate_id,))
+        ).fetchone()
+        if not exists:
+            return None
+        now = utc_now_iso()
+        await self.conn.execute(
+            """
+            INSERT INTO candidate_responses (id, candidate_id, finding_id, text, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (f"resp-{str(ULID()).lower()}", candidate_id, finding_id, text.strip(), now),
+        )
+        await self.log_audit(
+            candidate_id,
+            "candidate",
+            "candidate_response_added",
+            {"finding_id": finding_id},
+        )
+        return await self.get_candidate(candidate_id)
+
+    async def record_decision(
+        self,
+        *,
+        candidate_id: str,
+        decision: str,
+        actor: str,
+        retention_days: int = 30,
+    ) -> CandidateCase | None:
+        from datetime import UTC, datetime, timedelta
+
+        exists = await (
+            await self.conn.execute("SELECT id FROM candidates WHERE id = ?", (candidate_id,))
+        ).fetchone()
+        if not exists:
+            return None
+        now_dt = datetime.now(UTC).replace(microsecond=0)
+        now_iso = now_dt.isoformat().replace("+00:00", "Z")
+        del_iso = (now_dt + timedelta(days=retention_days)).isoformat().replace("+00:00", "Z")
+        await self.conn.execute(
+            """
+            UPDATE candidates
+            SET decision = ?, decided_at = ?, delete_after = ?
+            WHERE id = ?
+            """,
+            (decision, now_iso, del_iso, candidate_id),
+        )
+        await self.log_audit(
+            candidate_id,
+            actor,
+            "decision_recorded",
+            {"decision": decision, "delete_after": del_iso},
+        )
+        return await self.get_candidate(candidate_id)
+
+    async def find_expired_candidate_ids(self) -> list[str]:
+        now_iso = utc_now_iso()
+        rows = await (
+            await self.conn.execute(
+                """
+                SELECT id FROM candidates
+                WHERE delete_after IS NOT NULL AND delete_after <= ?
+                """,
+                (now_iso,),
+            )
+        ).fetchall()
+        return [str(r["id"]) for r in rows]
+
+    async def delete_candidate_case(
+        self,
+        *,
+        candidate_id: str,
+        hiring_dir: Any,
+        scans_dir: Any,
+        actor: str = "recruiter",
+    ) -> bool:
+        import shutil
+
+        exists = await (
+            await self.conn.execute("SELECT id FROM candidates WHERE id = ?", (candidate_id,))
+        ).fetchone()
+        if not exists:
+            return False
+
+        scan_rows = await (
+            await self.conn.execute(
+                "SELECT scan_id FROM candidate_stages WHERE candidate_id = ?",
+                (candidate_id,),
+            )
+        ).fetchall()
+        scan_ids = [r["scan_id"] for r in scan_rows if r["scan_id"]]
+
+        await self.log_audit(candidate_id, actor, "biometrics_and_case_deleted", None)
+        await self.conn.execute(
+            "DELETE FROM doppelganger_alerts WHERE candidate_a_id = ? OR candidate_b_id = ?",
+            (candidate_id, candidate_id),
+        )
+        # ON DELETE CASCADE cleans candidate_stages, embeddings, comparisons, consents, responses;
+        # audit_log intentionally has no FK cascade so minimal deletion record remains.
+        await self.conn.execute("DELETE FROM candidates WHERE id = ?", (candidate_id,))
+        await self.conn.commit()
+
+        cand_media = hiring_dir / "candidates" / candidate_id
+        if cand_media.exists():
+            shutil.rmtree(cand_media, ignore_errors=True)
+        for sid in scan_ids:
+            sdir = scans_dir / sid
+            if sdir.exists():
+                shutil.rmtree(sdir, ignore_errors=True)
+        return True
+
+    async def get_hiring_stats(self) -> dict[str, Any]:
+        cases, _ = await self.list_candidates(limit=500)
+        total_candidates = len(cases)
+        consistent = sum(1 for c in cases if c.status == ["CONSISTENT"])
+        needs_review = sum(1 for c in cases if "NEEDS_REVIEW" in c.status)
+        id_break = sum(1 for c in cases if "IDENTITY_BREAK" in c.status)
+        linked = sum(1 for c in cases if "LINKED" in c.status)
+
+        low_q_stages = sum(
+            1
+            for c in cases
+            for s in c.stages
+            if s.quality.face == "low_quality" or s.quality.voice == "low_quality"
+        )
+
+        arows = await (
+            await self.conn.execute(
+                "SELECT status, created_at, reviewed_at FROM doppelganger_alerts"
+            )
+        ).fetchall()
+        alerts_open = sum(1 for r in arows if r["status"] == "open")
+        alerts_dismissed = sum(1 for r in arows if r["status"] == "dismissed")
+        alerts_confirmed = sum(1 for r in arows if r["status"] == "confirmed")
+
+        from datetime import datetime
+
+        durations_h: list[float] = []
+        for r in arows:
+            if r["reviewed_at"] and r["created_at"]:
+                try:
+                    t0 = datetime.fromisoformat(str(r["created_at"]).replace("Z", "+00:00"))
+                    t1 = datetime.fromisoformat(str(r["reviewed_at"]).replace("Z", "+00:00"))
+                    durations_h.append(max(0.0, (t1 - t0).total_seconds() / 3600.0))
+                except ValueError:
+                    pass
+        durations_h.sort()
+        median_h = (
+            round(durations_h[len(durations_h) // 2], 1) if durations_h else 0.0
+        )
+
+        funnel_map: dict[str, dict[str, int]] = {}
+        for kind in ("photo", "interview", "reference", "id_document", "joining"):
+            funnel_map[kind] = {"total": 0, "breaks": 0, "reviews": 0}
+        for c in cases:
+            break_stage_ids = {
+                lnk.b
+                for lnk in c.links
+                if (lnk.face and lnk.face.band == "mismatch")
+                or (lnk.voice and lnk.voice.band == "mismatch")
+            }
+            review_stage_ids = {
+                lnk.b
+                for lnk in c.links
+                if (lnk.face and lnk.face.band == "review")
+                or (lnk.voice and lnk.voice.band == "review")
+            }
+            for s in c.stages:
+                bucket = funnel_map.setdefault(
+                    s.kind, {"total": 0, "breaks": 0, "reviews": 0}
+                )
+                bucket["total"] += 1
+                if s.id in break_stage_ids:
+                    bucket["breaks"] += 1
+                if (
+                    s.id in review_stage_ids
+                    or s.quality.face == "low_quality"
+                    or s.quality.voice == "low_quality"
+                ):
+                    bucket["reviews"] += 1
+
+        return {
+            "total_candidates": total_candidates,
+            "consistent_count": consistent,
+            "needs_review_count": needs_review,
+            "identity_break_count": id_break,
+            "linked_count": linked,
+            "low_quality_stages": low_q_stages,
+            "alerts_open": alerts_open,
+            "alerts_dismissed": alerts_dismissed,
+            "alerts_confirmed": alerts_confirmed,
+            "median_resolve_hours": median_h,
+            "stage_funnel": [
+                {"kind": k, **v} for k, v in funnel_map.items() if v["total"] > 0
+            ],
+        }

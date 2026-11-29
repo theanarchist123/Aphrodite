@@ -257,6 +257,26 @@ class ScanWorker:
         )
 
         await self.repo.save_complete_report(report)
+
+        hiring_repo = getattr(self, "hiring_repo", None)
+        if hiring_repo is not None:
+            stage_row = await hiring_repo.get_stage_by_scan_id(job.scan_id)
+            if stage_row is not None:
+                from app.hiring.pipeline import process_hiring_stage
+
+                await process_hiring_stage(
+                    stage_row=stage_row,
+                    original_path=job.original_path,
+                    audio_wav_path=audio_wav_path,
+                    report=report,
+                    registry=self.registry,
+                    settings=self.settings,
+                    hiring_repo=hiring_repo,
+                    emit_fn=self._emit,
+                    scan_id=job.scan_id,
+                )
+                await self.repo.update_stage(job.scan_id, "complete", "complete")
+
         self.events.publish(
             StageEvent(
                 scan_id=job.scan_id,

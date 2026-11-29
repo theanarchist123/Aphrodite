@@ -39,6 +39,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         repo = ScanRepository(conn)
         await repo.recover_interrupted_scans()
 
+        from app.hiring.repository import HiringRepository
+
+        hiring_repo = HiringRepository(conn)
+
         events = EventBus()
         worker = ScanWorker(
             settings=settings,
@@ -46,10 +50,12 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             repo=repo,
             events=events,
         )
+        worker.hiring_repo = hiring_repo
         worker.start()
 
         app.state.db = db
         app.state.repo = repo
+        app.state.hiring_repo = hiring_repo
         app.state.events = events
         app.state.worker = worker
 

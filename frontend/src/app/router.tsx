@@ -21,6 +21,15 @@ const NotFoundPage = lazy(() =>
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
+const HiringBoardPage = lazy(() =>
+  import('@/routes/hiring/HiringBoardPage').then((m) => ({ default: m.HiringBoardPage })),
+)
+const NewCandidatePage = lazy(() =>
+  import('@/routes/hiring/NewCandidatePage').then((m) => ({ default: m.NewCandidatePage })),
+)
+const CandidateCasePage = lazy(() =>
+  import('@/routes/hiring/CandidateCasePage').then((m) => ({ default: m.CandidateCasePage })),
+)
 
 function RouteFallback() {
   return (
@@ -74,7 +83,23 @@ export const router = createBrowserRouter([
         path: 'hiring',
         element: (
           <Suspense fallback={<RouteFallback />}>
-            <ComparePage />
+            <HiringBoardPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'hiring/new',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <NewCandidatePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'hiring/c/:id',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <CandidateCasePage />
           </Suspense>
         ),
       },

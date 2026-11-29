@@ -4,6 +4,12 @@ import {
   SAMPLE_STATS,
   SAMPLE_VIDEO_REPORT,
 } from '@/mocks/fixtures'
+import {
+  SAMPLE_ALERTS,
+  SAMPLE_CANDIDATES,
+  SAMPLE_COMPARE_RESULT,
+  SAMPLE_HIRING_STATS,
+} from '@/mocks/hiring-fixtures'
 
 export const handlers = [
   http.get('/api/', () =>
@@ -51,4 +57,40 @@ export const handlers = [
   ),
 
   http.get('/api/history/stats', () => HttpResponse.json(SAMPLE_STATS)),
+
+  http.get('/api/candidates', () =>
+    HttpResponse.json({
+      items: SAMPLE_CANDIDATES,
+      next_cursor: null,
+    }),
+  ),
+
+  http.get('/api/candidates/:id', ({ params }) => {
+    const found = SAMPLE_CANDIDATES.find((c) => c.id === params.id)
+    if (!found) {
+      return HttpResponse.json(
+        { error: { code: 'candidate_not_found', message: 'Not found', hint: '' } },
+        { status: 404 },
+      )
+    }
+    return HttpResponse.json(found)
+  }),
+
+  http.get('/api/candidates/:id/compare', () => HttpResponse.json(SAMPLE_COMPARE_RESULT)),
+
+  http.post('/api/hiring/compare', () => HttpResponse.json(SAMPLE_COMPARE_RESULT)),
+
+  http.get('/api/alerts', () =>
+    HttpResponse.json({
+      alerts: SAMPLE_ALERTS,
+      nodes: SAMPLE_CANDIDATES.map((c) => ({
+        id: c.id,
+        ref: c.ref,
+        display_name: c.display_name,
+        role: c.role,
+      })),
+    }),
+  ),
+
+  http.get('/api/hiring/stats', () => HttpResponse.json(SAMPLE_HIRING_STATS)),
 ]

@@ -75,3 +75,17 @@ docker compose up --build
   cd frontend
   npm run typecheck && npm run lint && npm test && npm run build
   ```
+
+---
+
+## Hiring Integrity & Calibration
+
+Aphrodite extends its multimodal pipeline across hiring rounds (`/hiring`) while strictly adhering to four guardrails:
+1. **Humans decide:** Aphrodite surfaces `"match"`, `"needs review"`, and `"no match"` signals only — never automatic rejection.
+2. **Consent before processing:** Stage uploads return `403 consent_required` until consent notice/signed form is recorded (and block immediately if withdrawn).
+3. **Quality-gated fairness:** Poor video/audio quality (`blur`, `too_small`, `off_angle`, `< 10s` candidate speech) routes to `review`, never `mismatch`.
+4. **Threshold calibration:** Audit false-match and per-subgroup false-mismatch rates with:
+   ```bash
+   cd backend
+   .venv\Scripts\python scripts/calibrate_hiring.py --manifest tests/fixtures/sample_pairs.csv
+   ```

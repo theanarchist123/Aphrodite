@@ -88,7 +88,18 @@ export function DossierCard({ candidate }: { candidate: CandidateCase }) {
               ? 'Consent OK'
               : 'Consent pending'}
           </span>
-          <span>{candidate.stages.length} stage{candidate.stages.length === 1 ? '' : 's'}</span>
+          <div className="flex items-center gap-2">
+            {candidate.stages.some(
+              (s) => s.quality.face === 'low_quality' || s.quality.voice === 'low_quality',
+            ) && (
+              <span className="text-[var(--med)]" title="Contains low-quality signal">
+                low-quality clip
+              </span>
+            )}
+            <span>
+              {candidate.stages.length} stage{candidate.stages.length === 1 ? '' : 's'}
+            </span>
+          </div>
         </div>
       </div>
     </Link>

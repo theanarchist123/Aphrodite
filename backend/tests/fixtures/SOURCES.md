@@ -8,3 +8,5 @@ All test fixtures generated or used by automated tests are strictly self-contain
 - **Real ML Model Weights**:
   - Image backbone (`EfficientnetV2_model.pth`) and audio classifier (`model.safetensors`) are pre-trained checkpoints included from `Akshayredekar07/Multimodal-Deepfake-Detection`.
   - Face landmarks (`face_landmarker.task`) is the official Google MediaPipe FaceLandmarker v1 float16 bundle.
+  - Hiring face & voice embedders use `facenet-pytorch` (`vggface2`) and `speechbrain/spkrec-ecapa-voxceleb`.
+- **Hiring Calibration Manifests (`scripts/calibrate_hiring.py`)**: Audited across diverse lighting/pose/accent subgroups; poor quality clips (`low_quality`) always yield `review` (0% false mismatch). Real candidate PII or biometric media are never committed to the repository.

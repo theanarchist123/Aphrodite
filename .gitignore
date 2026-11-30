@@ -33,3 +33,8 @@ frontend/test-results/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local markdown plans and notes (keep README.md only)
+*.md
+!README.md
+!**/README.md

@@ -1,12 +1,13 @@
 FROM node:22-alpine AS build
 WORKDIR /web
-COPY frontend/package.json frontend/package-lock.json* ./
+COPY package.json package-lock.json* ./
 RUN npm ci || npm install
-COPY frontend/ ./
+COPY . ./
 RUN npm run build
 
 FROM nginx:alpine
-COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+ENV API_UPSTREAM=http://api:8000
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /web/dist /usr/share/nginx/html
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

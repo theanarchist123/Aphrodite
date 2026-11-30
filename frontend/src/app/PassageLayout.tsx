@@ -7,6 +7,9 @@ export function PassageLayout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <header className="border-b border-[var(--line)] bg-[var(--panel)]/80 backdrop-blur">
         <div className="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <Link to="/" className="inline-flex items-center gap-2.5">
@@ -35,7 +38,7 @@ export function PassageLayout() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-8">
+      <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-4 py-8">
         <Outlet />
       </main>
     </div>

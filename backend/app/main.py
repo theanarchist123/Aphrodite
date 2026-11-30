@@ -28,6 +28,12 @@ from app.pipeline.events import EventBus
 from app.pipeline.orchestrator import ScanWorker
 from app.registry import create_registry
 from app.settings import Settings, get_settings
+from app.studio.rate_limit import (
+    SlidingWindowLimiter,
+    client_ip_from_request,
+    rate_limit_response,
+    resolve_bucket_limit,
+)
 from app.studio.retention import run_studio_retention
 
 
@@ -127,6 +133,20 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     )
 
     application.add_exception_handler(AppError, app_error_handler)
+    application.state.limiter = SlidingWindowLimiter()
+    application.state.rate_limits = {"auth": 60, "seal": 120}
+
+    @application.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        hit = resolve_bucket_limit(request.url.path, application.state.rate_limits)
+        if hit is not None:
+            bucket, limit = hit
+            retry = application.state.limiter.check(
+                bucket, client_ip_from_request(request), limit=limit, window_s=60.0
+            )
+            if retry is not None:
+                return rate_limit_response(retry, bucket)
+        return await call_next(request)
 
     application.add_middleware(
         CORSMiddleware,

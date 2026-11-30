@@ -87,6 +87,9 @@ export function StudioLayout() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       {/* Desktop Left Rail */}
       <aside className="hidden md:flex md:w-60 md:flex-col md:justify-between border-r border-[var(--line)] bg-[var(--panel)] px-4 py-6 shrink-0">
         <div className="flex flex-col gap-6">
@@ -190,9 +193,9 @@ export function StudioLayout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 pb-20 md:pb-8">
+      <main id="main-content" className="flex-1 min-w-0 pb-20 md:pb-8">
         <Outlet />
-      </div>
+      </main>
 
       {/* Mobile Bottom Bar */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--line)] bg-[var(--panel)]/95 backdrop-blur px-2 py-1.5 flex items-center justify-around">

@@ -133,6 +133,48 @@ def evaluate_calibration(
     }
 
 
+def split_volunteer_calibration(
+    pairs: list[CalibrationPair],
+    *,
+    train_volunteers: int = 14,
+    eval_volunteers: int = 6,
+    initial_match: float = 0.75,
+    initial_mismatch: float = 0.55,
+) -> dict[str, Any]:
+    """Perform provisional 14/6 volunteer train/eval split (MASTER_PLAN.md §14.2)."""
+    volunteers = sorted({p.group or p.pair_id for p in pairs})
+    total_v = len(volunteers)
+    if total_v >= train_volunteers + eval_volunteers:
+        train_ids = set(volunteers[:train_volunteers])
+        eval_ids = set(volunteers[train_volunteers : train_volunteers + eval_volunteers])
+    else:
+        ratio = train_volunteers / (train_volunteers + eval_volunteers)
+        cut = max(1, int(round(total_v * ratio)))
+        train_ids = set(volunteers[:cut])
+        eval_ids = set(volunteers[cut:]) or train_ids
+
+    train_pairs = [p for p in pairs if (p.group or p.pair_id) in train_ids]
+    eval_pairs = [p for p in pairs if (p.group or p.pair_id) in eval_ids]
+
+    train_report = evaluate_calibration(
+        train_pairs, match_threshold=initial_match, mismatch_threshold=initial_mismatch
+    )
+    rec_m = float(train_report["recommended"]["match_threshold"])
+    rec_mm = float(train_report["recommended"]["mismatch_threshold"])
+    eval_metrics = compute_band_metrics(eval_pairs, rec_m, rec_mm)
+
+    return {
+        "split": {"train_volunteers": len(train_ids), "eval_volunteers": len(eval_ids)},
+        "provisional_thresholds": {"match_threshold": rec_m, "mismatch_threshold": rec_mm},
+        "train_report": train_report,
+        "heldout_eval": eval_metrics,
+        "note": (
+            f"Thresholds fitted on {len(train_ids)} train cohorts and evaluated cleanly "
+            f"on {len(eval_ids)} held-out cohorts."
+        ),
+    }
+
+
 def load_manifest_csv(csv_path: Path) -> list[CalibrationPair]:
     pairs: list[CalibrationPair] = []
     with csv_path.open("r", encoding="utf-8", newline="") as f:
@@ -182,15 +224,26 @@ def main() -> None:
     parser.add_argument("--match-threshold", type=float, default=0.75)
     parser.add_argument("--mismatch-threshold", type=float, default=0.55)
     parser.add_argument("--out-json", type=Path, default=None)
+    parser.add_argument(
+        "--split-volunteers",
+        action="store_true",
+        help="Run provisional 14/6 volunteer train/eval threshold calibration",
+    )
     args = parser.parse_args()
 
     pairs = load_manifest_csv(args.manifest)
-    report = evaluate_calibration(
-        pairs,
-        match_threshold=args.match_threshold,
-        mismatch_threshold=args.mismatch_threshold,
-    )
-    print(format_report_table(report))
+    if args.split_volunteers:
+        report = split_volunteer_calibration(
+            pairs, initial_match=args.match_threshold, initial_mismatch=args.mismatch_threshold
+        )
+        print(json.dumps(report, indent=2))
+    else:
+        report = evaluate_calibration(
+            pairs,
+            match_threshold=args.match_threshold,
+            mismatch_threshold=args.mismatch_threshold,
+        )
+        print(format_report_table(report))
     if args.out_json is not None:
         args.out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
 

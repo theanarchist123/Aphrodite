@@ -78,14 +78,20 @@ docker compose up --build
 
 ---
 
-## Hiring Integrity & Calibration
+## Proof-Based Remote Hiring Studio & Passage
 
-Aphrodite extends its multimodal pipeline across hiring rounds (`/hiring`) while strictly adhering to four guardrails:
-1. **Humans decide:** Aphrodite surfaces `"match"`, `"needs review"`, and `"no match"` signals only — never automatic rejection.
-2. **Consent before processing:** Stage uploads return `403 consent_required` until consent notice/signed form is recorded (and block immediately if withdrawn).
-3. **Quality-gated fairness:** Poor video/audio quality (`blur`, `too_small`, `off_angle`, `< 10s` candidate speech) routes to `review`, never `mismatch`.
-4. **Threshold calibration:** Audit false-match and per-subgroup false-mismatch rates with:
+Aphrodite operates across three dedicated surfaces while preserving **Detection Lab** at `/lab`:
+
+- **Public (`/`, `/seal`, `/charter/:workspace`):** Ed25519 **Seal Check** verification for invitations & signed offer letters, lookalike domain notices, and each employer's fixed 30-day Privacy Charter.
+- **Employer Studio (`/studio/*`):** Passwordless magic-link auth, RBAC workspaces, Role Atlas & Recipe Composer (`Burden Meter`), Pipeline River, **The Four Pillars Ledger**, AI-assisted untrusted **Claim Map** (`Marginalia`), **Depth Ladder Prompter** with sealed ratings, **Doubt Desk** (`Resolution Path` + 90-day sensor dismissal rates + kintsugi seam), **Decision Room** (`Sealed Reveal`, open-doubt Hire lock), **Offer Composer** (`<= 120` day cap), **Handover Gate** (`Day One`), and **Insights** (`< 20` case Fairness Lens suppression).
+- **Candidate Passage (`/p/:token/*`):** Pressed employer seal, **Proof Room** quiet capture (in-memory Aadhaar first-8-digit + QR Ink Bar masking, PAN card option, random presence phrases), **Path of Pearls**, **Challenge Room** (`Three Doors`), **Offer View**, and **Your Data** (`ZIP export`, 24h erasure).
+- **Retention & Day One Capsule:** Personal files & case rows auto-delete 30 days after case close (acceptances >30d ahead slim down to Day One Capsule: masked ID, anchor face vector, signed offer & seal).
+
+### Guardrails & Calibration
+1. **Humans decide:** Sensors surface doubts only — hiring is locked while any proof is `in_doubt` and Aphrodite never scores candidates.
+2. **In-memory Aadhaar masking:** Verhoeff checksum + RapidOCR + QR detection mask digits strictly in RAM and verify clear before writing only the masked copy + last 4 digits.
+3. **Threshold calibration (14/6 volunteer split):**
    ```bash
    cd backend
-   .venv\Scripts\python scripts/calibrate_hiring.py --manifest tests/fixtures/sample_pairs.csv
+   .venv\Scripts\python scripts/calibrate_hiring.py --manifest tests/fixtures/sample_pairs.csv --split-volunteers
    ```

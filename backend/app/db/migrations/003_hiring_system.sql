@@ -136,9 +136,16 @@ ALTER TABLE comparisons ADD COLUMN evidence_a_id TEXT;
 ALTER TABLE comparisons ADD COLUMN evidence_b_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_comparisons_case ON comparisons(case_id);
 
-ALTER TABLE consents ADD COLUMN case_id TEXT;
-ALTER TABLE consents ADD COLUMN items_json TEXT;
-ALTER TABLE consents ADD COLUMN ip_country TEXT;
+CREATE TABLE IF NOT EXISTS case_consents (
+  case_id TEXT PRIMARY KEY REFERENCES cases(id) ON DELETE CASCADE,
+  method TEXT NOT NULL,
+  notice_version TEXT NOT NULL,
+  recorded_by TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  withdrawn_at TEXT,
+  items_json TEXT,
+  ip_country TEXT
+);
 
 ALTER TABLE audit_log ADD COLUMN workspace_id TEXT;
 ALTER TABLE audit_log ADD COLUMN case_id TEXT;

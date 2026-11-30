@@ -1,6 +1,8 @@
 import { ApiClientError } from '@/lib/api'
 import type {
   AuthMeResponse,
+  HiringRole,
+  SealCheckResult,
   TodayResponse,
   Workspace,
   WorkspaceRole,
@@ -110,6 +112,157 @@ export async function addWorkspaceMember(payload: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function verifyWorkspaceDomain(payload: {
+  method: 'dns' | 'email'
+  simulate_confirm?: boolean
+}): Promise<Workspace> {
+  const res = await fetch(`${API_BASE}/workspace/domain/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function fetchRecipeTemplates(): Promise<{ items: HiringRole[] }> {
+  const res = await fetch(`${API_BASE}/recipe-templates`, { credentials: 'include' })
+  return parseJson(res)
+}
+
+export async function listRoles(): Promise<{ items: HiringRole[] }> {
+  const res = await fetch(`${API_BASE}/roles`, { credentials: 'include' })
+  return parseJson(res)
+}
+
+export async function createRole(payload: {
+  title: string
+  team: string
+  location_policy: string
+  requirements: Array<{ id: string; text: string }>
+  recipe: HiringRole['recipe']
+  target_days_per_stage?: number
+}): Promise<HiringRole> {
+  const res = await fetch(`${API_BASE}/roles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function getRole(roleId: string): Promise<HiringRole> {
+  const res = await fetch(`${API_BASE}/roles/${encodeURIComponent(roleId)}`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function updateRole(
+  roleId: string,
+  payload: Partial<{
+    title: string
+    team: string
+    location_policy: string
+    status: string
+    requirements: Array<{ id: string; text: string }>
+    recipe: HiringRole['recipe']
+  }>,
+): Promise<HiringRole> {
+  const res = await fetch(`${API_BASE}/roles/${encodeURIComponent(roleId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function createInvite(
+  roleId: string,
+  payload: { candidate_name: string; candidate_email: string },
+): Promise<{
+  case: { id: string; ref: string; candidate_name: string }
+  seal_code: string
+  passage_token: string
+  invite_url: string
+}> {
+  const res = await fetch(`${API_BASE}/roles/${encodeURIComponent(roleId)}/invites`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function checkPublicSeal(code: string): Promise<SealCheckResult> {
+  const res = await fetch(`${API_BASE}/seal/${encodeURIComponent(code)}`)
+  return parseJson(res)
+}
+
+export async function fetchPublicCharter(workspaceId: string): Promise<{
+  workspace_id: string
+  name: string
+  domain: string
+  domain_status: string
+  charter: Workspace['charter']
+  retention_days_after_close: number
+  safety_notice: string
+}> {
+  const res = await fetch(`${API_BASE}/charter/${encodeURIComponent(workspaceId)}`)
+  return parseJson(res)
+}
+
+export async function fetchPassageLanding(token: string): Promise<{
+  case: {
+    id: string
+    ref: string
+    candidate_name: string
+    role_title: string
+    stage: string
+  }
+  workspace: { id: string; name: string; domain: string; domain_status: string }
+  seal: SealCheckResult
+  recipe: HiringRole['recipe']
+  burden_minutes: number
+  consent: { recorded: boolean; method?: string; at?: string; withdrawn_at?: string | null }
+  safety_notice: string
+}> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}`)
+  return parseJson(res)
+}
+
+export async function submitPassageConsent(
+  token: string,
+  payload: {
+    method: string
+    device?: string
+    connection?: string
+    withdrawn?: boolean
+  },
+) {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/consent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function submitAccommodation(
+  token: string,
+  payload: { reason: string; preferred_alternative: string },
+) {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/accommodation`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
   return parseJson(res)

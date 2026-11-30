@@ -14,6 +14,8 @@ from app.api.history import router as history_router
 from app.api.ingest import router as ingest_router
 from app.api.legacy import router as legacy_router
 from app.api.media import router as media_router
+from app.api.public_passage import router as public_passage_router
+from app.api.studio_roles import router as studio_roles_router
 from app.db.database import Database
 from app.db.repository import ScanRepository
 from app.errors import AppError, app_error_handler
@@ -141,6 +143,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     application.include_router(history_router)
     application.include_router(ingest_router)
     application.include_router(hiring_router)
+    application.include_router(studio_roles_router)
+    application.include_router(public_passage_router)
     application.include_router(media_router)
     application.include_router(legacy_router)
     return application

@@ -28,6 +28,24 @@ const SignInPage = lazy(() =>
 const TodayPage = lazy(() =>
   import('@/routes/studio/TodayPage').then((m) => ({ default: m.TodayPage })),
 )
+const RoleAtlasPage = lazy(() =>
+  import('@/routes/studio/RoleAtlasPage').then((m) => ({ default: m.RoleAtlasPage })),
+)
+const RecipeComposerPage = lazy(() =>
+  import('@/routes/studio/RecipeComposerPage').then((m) => ({ default: m.RecipeComposerPage })),
+)
+const SettingsPage = lazy(() =>
+  import('@/routes/studio/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+)
+const SealCheckPage = lazy(() =>
+  import('@/routes/public/SealCheckPage').then((m) => ({ default: m.SealCheckPage })),
+)
+const CharterPage = lazy(() =>
+  import('@/routes/public/CharterPage').then((m) => ({ default: m.CharterPage })),
+)
+const InviteLandingPage = lazy(() =>
+  import('@/routes/passage/InviteLandingPage').then((m) => ({ default: m.InviteLandingPage })),
+)
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
@@ -77,11 +95,19 @@ export const router = createBrowserRouter([
   },
   {
     path: '/seal',
-    element: <PhaseStub title="Seal Check" detail="Interactive Seal Check activates in Phase P1." />,
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <SealCheckPage />
+      </Suspense>
+    ),
   },
   {
     path: '/charter/:workspace',
-    element: <PhaseStub title="Hiring Charter" detail="Public Charter Scroll activates in Phase P1." />,
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <CharterPage />
+      </Suspense>
+    ),
   },
 
   // Studio (Employer)
@@ -107,11 +133,27 @@ export const router = createBrowserRouter([
       },
       {
         path: 'roles',
-        element: <PhaseStub title="Role Atlas" detail="Loading Role Atlas in Phase P1." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <RoleAtlasPage />
+          </Suspense>
+        ),
       },
       {
         path: 'roles/new',
-        element: <PhaseStub title="Recipe Composer" detail="Recipe Composer activates in Phase P1." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <RecipeComposerPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'roles/:id/recipe',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <RecipeComposerPage />
+          </Suspense>
+        ),
       },
       {
         path: 'roles/:id',
@@ -131,7 +173,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'settings/*',
-        element: <PhaseStub title="Workspace Settings" detail="Settings & domain verification activate in Phase P1." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <SettingsPage />
+          </Suspense>
+        ),
       },
     ],
   },
@@ -143,7 +189,11 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <PhaseStub title="Invite Landing" detail="Candidate invite seal activates in Phase P1." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <InviteLandingPage />
+          </Suspense>
+        ),
       },
       {
         path: 'journey',

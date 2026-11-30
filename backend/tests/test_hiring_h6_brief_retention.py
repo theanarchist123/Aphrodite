@@ -38,6 +38,8 @@ def _portrait(rgb: tuple[int, int, int]) -> bytes:
     d.ellipse((142, 95, 170, 120), fill=(25, 20, 20))
     d.line((130, 125, 130, 155), fill=(25, 20, 20), width=3)
     d.arc((100, 155, 160, 185), 10, 170, fill=(25, 20, 20), width=3)
+    for y in range(60, 200, 18):
+        d.line((75, y, 185, y), fill=(180, 140, 120), width=1)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()

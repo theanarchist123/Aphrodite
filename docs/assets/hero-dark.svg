@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-label="Aphrodite: proof-based remote hiring. Hire the person you interviewed.">
+<defs>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0.00" stop-color="#FFD3E2"/><stop offset="0.33" stop-color="#D9C8FF"/><stop offset="0.67" stop-color="#BDE8FF"/><stop offset="1.00" stop-color="#C8F7E4"/></linearGradient>
+<linearGradient id="nacre" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#FFC9DC"/><stop offset="0.25" stop-color="#CBB4FF"/><stop offset="0.50" stop-color="#A8DEFF"/><stop offset="0.75" stop-color="#BFF5DE"/><stop offset="1.00" stop-color="#FFE9C4"/></linearGradient>
+<radialGradient id="shine" cx="0.34" cy="0.28" r="0.75">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+<stop offset="0.28" stop-color="#FFFFFF" stop-opacity="0.12"/>
+<stop offset="1" stop-color="#1E143C" stop-opacity="0.32"/>
+</radialGradient>
+<radialGradient id="ga"><stop offset="0" stop-color="#BE96FF" stop-opacity="0.2"/><stop offset="1" stop-color="#BE96FF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gb"><stop offset="0" stop-color="#FF96BE" stop-opacity="0.14"/><stop offset="1" stop-color="#FF96BE" stop-opacity="0"/></radialGradient>
+</defs>
+<style>
+.l{animation:l 2.4s cubic-bezier(.2,.8,.2,1) both}
+.r{animation:r 2.4s cubic-bezier(.2,.8,.2,1) both}
+.seam{animation:s 1.1s ease 2.1s both}
+@keyframes l{from{transform:translateX(-46px)}to{transform:translateX(0)}}
+@keyframes r{from{transform:translateX(46px)}to{transform:translateX(0)}}
+@keyframes s{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.l,.r,.seam{animation:none}}
+</style>
+<clipPath id="card"><rect width="1200" height="520" rx="22"/></clipPath>
+<g clip-path="url(#card)">
+<rect width="1200" height="520" fill="#0A0A12"/>
+<ellipse cx="930" cy="170" rx="430" ry="330" fill="url(#ga)"/>
+<ellipse cx="160" cy="520" rx="470" ry="270" fill="url(#gb)"/>
+<ellipse cx="905" cy="250" rx="158" ry="149" fill="none" stroke="#827C96" stroke-opacity="0.34" transform="rotate(-18 905 250)"/>
+<ellipse cx="905" cy="250" rx="178" ry="167" fill="none" stroke="#827C96" stroke-opacity="0.28" transform="rotate(-9 905 250)"/>
+<ellipse cx="905" cy="250" rx="200" ry="188" fill="none" stroke="#827C96" stroke-opacity="0.22" transform="rotate(0 905 250)"/>
+<ellipse cx="905" cy="250" rx="224" ry="211" fill="none" stroke="#827C96" stroke-opacity="0.16" transform="rotate(9 905 250)"/>
+<ellipse cx="905" cy="250" rx="250" ry="235" fill="none" stroke="#827C96" stroke-opacity="0.10" transform="rotate(18 905 250)"/>
+<g class="l"><g transform="translate(-5 0)"><path d="M 905 122 A 128 128 0 0 0 905 378 Z" fill="url(#nacre)"/><path d="M 905 122 A 128 128 0 0 0 905 378 Z" fill="url(#shine)"/></g></g>
+<g class="r"><g transform="translate(5 0)"><path d="M 905 122 A 128 128 0 0 1 905 378 Z" fill="url(#nacre)"/><path d="M 905 122 A 128 128 0 0 1 905 378 Z" fill="url(#shine)"/></g></g>
+<line class="seam" x1="905" y1="125" x2="905" y2="375" stroke="#D8B25A" stroke-width="3" stroke-linecap="round"/>
+<text x="793" y="468" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="13" fill="#B5AFC6" text-anchor="middle" letter-spacing="3">EMPLOYER</text>
+<text x="1017" y="468" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="13" fill="#B5AFC6" text-anchor="middle" letter-spacing="3">CANDIDATE</text>
+<line x1="863" y1="463" x2="947" y2="463" stroke="#D8B25A" stroke-width="1.5"/>
+<circle cx="86" cy="92" r="11" fill="url(#nacre)"/><circle cx="86" cy="92" r="11" fill="url(#shine)"/>
+<text x="110" y="97" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="14" fill="#827C96" text-anchor="start" letter-spacing="4">PROOF-BASED REMOTE HIRING</text>
+<text x="68" y="232" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="118" fill="url(#word)" text-anchor="start" font-weight="500">Aphrodite</text>
+<text x="76" y="300" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="33" fill="#F1EDF7" text-anchor="start" font-style="italic">Hire the person you interviewed.</text>
+<text x="76" y="356" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="18" fill="#B5AFC6" text-anchor="start" >Presence, identity and ability, proven from invitation to joining day.</text>
+<text x="76" y="386" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="18" fill="#B5AFC6" text-anchor="start" >Every doubt gets a fair way out. People make every decision.</text>
+<circle cx="86" cy="446" r="8" fill="url(#nacre)"/><circle cx="86" cy="446" r="8" fill="url(#shine)"/>
+<text x="104" y="451" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#B5AFC6" text-anchor="start" letter-spacing="2">PRESENCE</text>
+<circle cx="224" cy="446" r="8" fill="url(#nacre)"/><circle cx="224" cy="446" r="8" fill="url(#shine)"/>
+<text x="242" y="451" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#B5AFC6" text-anchor="start" letter-spacing="2">IDENTITY</text>
+<circle cx="362" cy="446" r="8" fill="url(#nacre)"/><circle cx="362" cy="446" r="8" fill="url(#shine)"/>
+<text x="380" y="451" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#B5AFC6" text-anchor="start" letter-spacing="2">ABILITY</text>
+<circle cx="500" cy="446" r="8" fill="url(#nacre)"/><circle cx="500" cy="446" r="8" fill="url(#shine)"/>
+<text x="518" y="451" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#B5AFC6" text-anchor="start" letter-spacing="2">HANDOVER</text>
+</g>
+<rect x="0.5" y="0.5" width="1199" height="519" rx="22" fill="none" stroke="#2A2940"/>
+</svg>

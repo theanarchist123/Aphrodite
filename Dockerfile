@@ -4,28 +4,28 @@ WORKDIR /app
 
 # Install system dependencies (ffmpeg + ffprobe, libgl1/glib for OpenCV & MediaPipe)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    libegl1 \
-    libgles2 \
-    libglib2.0-0 \
-    libgl1 \
-    libsm6 \
-    libxext6 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+  ffmpeg \
+  libegl1 \
+  libgles2 \
+  libglib2.0-0 \
+  libgl1 \
+  libsm6 \
+  libxext6 \
+  curl \
+  && rm -rf /var/lib/apt/lists/*
 
 # Install CPU PyTorch wheels first, then backend package dependencies
 COPY backend/pyproject.toml ./
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
-       torch torchvision torchaudio \
-    && pip install --no-cache-dir \
-       aiosqlite av cryptography exifread fastapi faster-whisper filetype fpdf2 google-genai \
-       grad-cam httpx imageio-ffmpeg mediapipe "numpy<2.3" "opencv-python-headless>=4.11.0.86,<5.0" \
-       onnxruntime pillow pyclipper pydantic pydantic-settings pypdf python-docx python-dotenv python-multipart \
-       python-ulid pyyaml shapely six soundfile speechbrain sse-starlette starlette timm transformers \
-       "uvicorn[standard]" \
-    && pip install --no-cache-dir --no-deps facenet-pytorch rapidocr-onnxruntime
+  && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+  torch torchvision torchaudio \
+  && pip install --no-cache-dir \
+  aiosqlite av cryptography exifread fastapi faster-whisper filetype fpdf2 google-genai \
+  grad-cam httpx imageio-ffmpeg mediapipe "numpy<2.3" opencv-python-headless \
+  pillow pydantic pydantic-settings pypdf python-docx python-dotenv python-multipart \
+  python-ulid pyyaml rapidocr-onnxruntime soundfile speechbrain sse-starlette starlette timm transformers \
+  "uvicorn[standard]" \
+  && pip install --no-cache-dir --no-deps facenet-pytorch
 
 COPY backend/app ./app
 COPY backend/config.yaml ./config.yaml

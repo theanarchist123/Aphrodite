@@ -327,7 +327,7 @@ CREATE TABLE IF NOT EXISTS case_comparisons (
   modality TEXT NOT NULL,
   similarity REAL,
   band TEXT NOT NULL,
-  quality_note TEXT NOT NULL DEFAULT '',
+  quality_note TEXT DEFAULT '',
   created_at TEXT NOT NULL
 );
 

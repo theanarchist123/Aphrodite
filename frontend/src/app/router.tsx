@@ -73,6 +73,21 @@ const DoubtDeskPage = lazy(() =>
 const ChallengeRoomPage = lazy(() =>
   import('@/routes/passage/ChallengeRoomPage').then((m) => ({ default: m.ChallengeRoomPage })),
 )
+const DecisionRoomPage = lazy(() =>
+  import('@/routes/studio/DecisionRoomPage').then((m) => ({ default: m.DecisionRoomPage })),
+)
+const OfferComposerPage = lazy(() =>
+  import('@/routes/studio/OfferComposerPage').then((m) => ({ default: m.OfferComposerPage })),
+)
+const HandoverGatePage = lazy(() =>
+  import('@/routes/studio/HandoverGatePage').then((m) => ({ default: m.HandoverGatePage })),
+)
+const OfferViewPage = lazy(() =>
+  import('@/routes/passage/OfferViewPage').then((m) => ({ default: m.OfferViewPage })),
+)
+const YourDataPage = lazy(() =>
+  import('@/routes/passage/YourDataPage').then((m) => ({ default: m.YourDataPage })),
+)
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
@@ -215,6 +230,30 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'cases/:id/decide',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <DecisionRoomPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'cases/:id/offer',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <OfferComposerPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'cases/:id/day-one',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <HandoverGatePage />
+          </Suspense>
+        ),
+      },
+      {
         path: 'interviews/:id',
         element: (
           <Suspense fallback={<RouteFallback />}>
@@ -279,6 +318,22 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<RouteFallback />}>
             <ChallengeRoomPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'offer',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <OfferViewPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'data',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <YourDataPage />
           </Suspense>
         ),
       },

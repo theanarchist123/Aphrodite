@@ -565,7 +565,7 @@ async def process_case_media_evidence(
                     mod,
                     res.similarity,
                     res.band,
-                    res.quality_note,
+                    res.quality_note or "",
                     now,
                 ),
             )

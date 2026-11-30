@@ -122,14 +122,131 @@ async def _erase_single_case(
             shutil.rmtree(sdir, ignore_errors=True)
 
 
+async def slim_case_to_day_one_capsule(
+    conn: aiosqlite.Connection,
+    *,
+    case_id: str,
+    case_ref: str,
+    workspace_id: str,
+    studio_dir: Path,
+) -> None:
+    """Slim an accepted long-lead offer case down to the Day One Capsule (§8.16).
+
+    Retains: masked ID doc, anchor/selfie/best-interview face embedding, signed offer & seal.
+    Deletes: raw interview/screening media, resumes, claims, questions, interviews, ratings.
+    """
+    await conn.execute("PRAGMA foreign_keys = ON")
+
+    best_emb = await (
+        await conn.execute(
+            """
+            SELECT ce.evidence_id FROM case_embeddings ce
+            JOIN evidence ev ON ev.id = ce.evidence_id
+            WHERE ce.case_id = ? AND ce.modality = 'face' AND ce.quality = 'good'
+            ORDER BY CASE WHEN ev.kind IN ('identity_anchor', 'selfie') THEN 0 ELSE 1 END,
+                     ev.created_at DESC
+            LIMIT 1
+            """,
+            (case_id,),
+        )
+    ).fetchone()
+    keep_ev_ids: set[str] = set()
+    if best_emb:
+        keep_ev_ids.add(best_emb["evidence_id"])
+    anchor_rows = await (
+        await conn.execute(
+            "SELECT id FROM evidence WHERE case_id = ? AND kind IN ('identity_anchor', 'selfie')",
+            (case_id,),
+        )
+    ).fetchall()
+    for ar in anchor_rows:
+        keep_ev_ids.add(ar["id"])
+
+    # Delete non-capsule child records & voice embeddings
+    await conn.execute(
+        "DELETE FROM case_embeddings WHERE case_id = ? AND modality != 'face'",
+        (case_id,),
+    )
+    await conn.execute(
+        "DELETE FROM ladder_marks WHERE interview_id IN "
+        "(SELECT id FROM interviews WHERE case_id = ?)",
+        (case_id,),
+    )
+    await conn.execute(
+        "DELETE FROM ratings WHERE interview_id IN "
+        "(SELECT id FROM interviews WHERE case_id = ?)",
+        (case_id,),
+    )
+    await conn.execute(
+        "DELETE FROM questions WHERE claim_id IN (SELECT id FROM claims WHERE case_id = ?)",
+        (case_id,),
+    )
+    await conn.execute("DELETE FROM interviews WHERE case_id = ?", (case_id,))
+    await conn.execute("DELETE FROM claims WHERE case_id = ?", (case_id,))
+
+    all_evs = await (
+        await conn.execute("SELECT id FROM evidence WHERE case_id = ?", (case_id,))
+    ).fetchall()
+    for er in all_evs:
+        eid = er["id"]
+        if eid not in keep_ev_ids:
+            await conn.execute("DELETE FROM evidence WHERE id = ?", (eid,))
+            ev_path = studio_dir / "cases" / case_id / "evidence" / eid
+            if ev_path.exists():
+                shutil.rmtree(ev_path, ignore_errors=True)
+
+    res_dir = studio_dir / "cases" / case_id / "resume"
+    if res_dir.exists():
+        shutil.rmtree(res_dir, ignore_errors=True)
+
+    now = utc_now_iso()
+    await conn.execute(
+        "UPDATE cases SET resume_path = NULL, slimmed_at = ? WHERE id = ?",
+        (now, case_id),
+    )
+    await conn.execute(
+        """
+        INSERT INTO audit_log (
+            id, candidate_id, actor, action, detail_json, at, workspace_id, case_id, target
+        ) VALUES (?, ?, 'retention_worker', 'day_one_capsule_slimmed', NULL, ?, ?, ?, ?)
+        """,
+        (str(ULID()), case_id, now, workspace_id, case_id, case_ref),
+    )
+    await conn.commit()
+
+
 async def run_studio_retention(
     conn: aiosqlite.Connection,
     *,
     studio_dir: Path,
     scans_dir: Path,
 ) -> dict[str, Any]:
-    """Delete expired cases & leftover temp files while preserving anonymous insights/seals."""
+    """Delete expired cases & slim long-lead accepted offers to Day One Capsule."""
     now_iso = utc_now_iso()
+
+    # 1. Slim down due long-lead offers (>30d away joining) before full expiry
+    slim_rows = await (
+        await conn.execute(
+            """
+            SELECT id, ref, workspace_id FROM cases
+            WHERE slim_due_at IS NOT NULL AND slim_due_at <= ?
+              AND slimmed_at IS NULL AND closed_at IS NULL
+            """,
+            (now_iso,),
+        )
+    ).fetchall()
+    slimmed_ids: list[str] = []
+    for sr in slim_rows:
+        await slim_case_to_day_one_capsule(
+            conn,
+            case_id=sr["id"],
+            case_ref=sr["ref"],
+            workspace_id=sr["workspace_id"],
+            studio_dir=studio_dir,
+        )
+        slimmed_ids.append(sr["id"])
+
+    # 2. Full erasure for closed / expired cases
     rows = await (
         await conn.execute(
             """
@@ -152,7 +269,7 @@ async def run_studio_retention(
         )
         erased_ids.append(r["id"])
 
-    # Clean stale partial chunk folders older than 24h
+    # 3. Clean stale partial chunk folders older than 24h
     chunks_dir = studio_dir / "chunks"
     if chunks_dir.exists():
         cutoff_ts = datetime.now(UTC).timestamp() - 86400
@@ -163,4 +280,9 @@ async def run_studio_retention(
             except Exception:
                 pass
 
-    return {"erased_count": len(erased_ids), "erased_case_ids": erased_ids}
+    return {
+        "slimmed_count": len(slimmed_ids),
+        "slimmed_case_ids": slimmed_ids,
+        "erased_count": len(erased_ids),
+        "erased_case_ids": erased_ids,
+    }

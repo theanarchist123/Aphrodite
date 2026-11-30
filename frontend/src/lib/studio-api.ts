@@ -734,3 +734,183 @@ export async function respondToChallengeRoom(
   )
   return parseJson(res)
 }
+
+export interface DecisionRoomResponse {
+  case: {
+    id: string
+    ref: string
+    candidate_name: string
+    role_title: string
+    stage: string
+    proof_state: ProofStateMap
+    hire_blocked: boolean
+    delete_after?: string | null
+    closed_at?: string | null
+  }
+  requirements: RoleRequirement[]
+  claims: Array<{
+    id: string
+    type: string
+    text: string
+    requirement_ids: string[]
+    evidence_status: string
+  }>
+  ratings: Array<{
+    id: string
+    interview_id: string
+    step: string
+    interviewer_name: string
+    sealed: boolean
+    submitted_at: string
+    scores: Record<string, number> | null
+    recommendation: string | null
+    notes: string | null
+  }>
+  disagreements: Array<{ key: string; min: number; max: number; spread: number }>
+  decision: {
+    id: string
+    outcome: 'hire' | 'dont_hire' | 'hold'
+    reason: string
+    decided_by: string
+    created_at: string
+  } | null
+  offer: {
+    id: string
+    seal_code: string
+    seal_status: string
+    doc_hash: string
+    compensation: string
+    joining_date: string
+    body_text: string
+    accepted_at?: string | null
+  } | null
+}
+
+export async function fetchDecisionRoom(caseId: string): Promise<DecisionRoomResponse> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/decide`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function revealCaseRatings(caseId: string) {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/reveal`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function recordCaseDecision(
+  caseId: string,
+  payload: { outcome: 'hire' | 'dont_hire' | 'hold'; reason: string },
+) {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/decision`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function createSignedOffer(
+  caseId: string,
+  payload: { compensation: string; joining_date: string; body_text: string },
+): Promise<{
+  id: string
+  seal_id: string
+  seal_code: string
+  doc_hash: string
+  joining_date: string
+  compensation: string
+}> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/offer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function withdrawOffer(offerId: string, reason = 'Offer withdrawn by employer') {
+  const res = await fetch(`${API_BASE}/offers/${encodeURIComponent(offerId)}/withdraw`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ reason }),
+  })
+  return parseJson(res)
+}
+
+export async function verifyDayOneGate(
+  caseId: string,
+  payload: { mode: 'camera_match' | 'in_person_verified'; note?: string; file?: File },
+): Promise<{
+  gate_open: boolean
+  band: string
+  similarity?: number | null
+  proof_state?: ProofStateMap
+  delete_after?: string
+  guidance?: string
+}> {
+  const fd = new FormData()
+  fd.append('mode', payload.mode)
+  if (payload.note) fd.append('note', payload.note)
+  if (payload.file) fd.append('file', payload.file)
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/day-one`, {
+    method: 'POST',
+    credentials: 'include',
+    body: fd,
+  })
+  return parseJson(res)
+}
+
+export async function fetchPassageOffer(token: string): Promise<{
+  offer: {
+    id: string
+    role_title: string
+    compensation: string
+    joining_date: string
+    body_text: string
+    accepted_at?: string | null
+    seal: SealCheckResult & { doc_hash?: string }
+  } | null
+}> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/offer`)
+  return parseJson(res)
+}
+
+export async function acceptPassageOffer(token: string) {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/offer/accept`, {
+    method: 'POST',
+  })
+  return parseJson(res)
+}
+
+export async function fetchPassageDataInventory(token: string): Promise<{
+  case: {
+    id: string
+    ref: string
+    candidate_name: string
+    role_title: string
+    slim_due_at?: string | null
+    slimmed_at?: string | null
+    delete_after?: string | null
+    closed_at?: string | null
+  }
+  consent: { recorded: boolean; recorded_at?: string | null; withdrawn_at?: string | null }
+  id_document?: { type: string; last4: string; mask_method: string; mask_verified: boolean } | null
+  evidence: Array<{ id: string; kind: string; label: string; proof: ProofKind; created_at: string }>
+}> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/data`)
+  return parseJson(res)
+}
+
+export async function requestPassageDataDeletion(token: string) {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/data/delete`, {
+    method: 'POST',
+  })
+  return parseJson(res)
+}

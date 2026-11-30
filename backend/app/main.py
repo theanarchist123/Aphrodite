@@ -17,6 +17,7 @@ from app.api.media import router as media_router
 from app.api.proof_room import router as proof_room_router
 from app.api.public_passage import router as public_passage_router
 from app.api.studio_ability import router as studio_ability_router
+from app.api.studio_decisions import router as studio_decisions_router
 from app.api.studio_doubts import router as studio_doubts_router
 from app.api.studio_roles import router as studio_roles_router
 from app.db.database import Database
@@ -155,6 +156,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     application.include_router(studio_roles_router)
     application.include_router(studio_ability_router)
     application.include_router(studio_doubts_router)
+    application.include_router(studio_decisions_router)
     application.include_router(public_passage_router)
     application.include_router(proof_room_router)
     application.include_router(media_router)

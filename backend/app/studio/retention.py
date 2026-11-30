@@ -57,6 +57,8 @@ async def _erase_single_case(
         (case_id,),
     )
     # Clean non-cascading tables pointing by case_id
+    await conn.execute("DELETE FROM case_embeddings WHERE case_id = ?", (case_id,))
+    await conn.execute("DELETE FROM case_comparisons WHERE case_id = ?", (case_id,))
     await conn.execute("DELETE FROM embeddings WHERE case_id = ?", (case_id,))
     await conn.execute("DELETE FROM comparisons WHERE case_id = ?", (case_id,))
     # Redact any personal detail JSON in old audit entries for this case, keep action/ref/date

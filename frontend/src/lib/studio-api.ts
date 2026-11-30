@@ -644,3 +644,93 @@ export async function fetchEvidenceExhibit(evidenceId: string): Promise<{
   })
   return parseJson(res)
 }
+
+export async function fetchStudioDoubts(params?: {
+  status?: string
+  sensor?: string
+  role_id?: string
+}): Promise<{
+  items: StudioDoubt[]
+  sensor_dismissal_rates: Record<string, number>
+}> {
+  const sp = new URLSearchParams()
+  if (params?.status) sp.set('status', params.status)
+  if (params?.sensor) sp.set('sensor', params.sensor)
+  if (params?.role_id) sp.set('role_id', params.role_id)
+  const qs = sp.toString() ? `?${sp.toString()}` : ''
+  const res = await fetch(`${API_BASE}/doubts${qs}`, { credentials: 'include' })
+  return parseJson(res)
+}
+
+export async function sendDoubtChallenge(
+  doubtId: string,
+  payload: { type: string; deadline_hours?: number; note?: string },
+): Promise<{ challenge_id: string; status: string; deadline: string }> {
+  const res = await fetch(`${API_BASE}/doubts/${encodeURIComponent(doubtId)}/challenge`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function actOnDoubt(
+  doubtId: string,
+  action: 'resolve' | 'dismiss' | 'unresolve',
+  reason: string,
+): Promise<{ id: string; status: string; resolution_note: string; proof_state: ProofStateMap }> {
+  const res = await fetch(`${API_BASE}/doubts/${encodeURIComponent(doubtId)}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ reason }),
+  })
+  return parseJson(res)
+}
+
+export async function fetchPassageDoubt(
+  token: string,
+  doubtId: string,
+): Promise<{
+  id: string
+  case_ref: string
+  role_title: string
+  proof: ProofKind
+  status: StudioDoubt['status']
+  message: string
+  allowed_challenges: string[]
+  challenge?: StudioDoubt['challenge']
+}> {
+  const res = await fetch(
+    `${API_BASE}/p/${encodeURIComponent(token)}/doubts/${encodeURIComponent(doubtId)}`,
+  )
+  return parseJson(res)
+}
+
+export async function respondToChallengeRoom(
+  token: string,
+  doubtId: string,
+  payload: { door: string; response_text?: string; file?: File },
+) {
+  if (payload.file) {
+    const fd = new FormData()
+    fd.append('door', payload.door)
+    fd.append('response_text', payload.response_text ?? '')
+    fd.append('file', payload.file)
+    const res = await fetch(
+      `${API_BASE}/p/${encodeURIComponent(token)}/doubts/${encodeURIComponent(doubtId)}/respond`,
+      { method: 'POST', body: fd },
+    )
+    return parseJson(res)
+  }
+  const res = await fetch(
+    `${API_BASE}/p/${encodeURIComponent(token)}/doubts/${encodeURIComponent(doubtId)}/respond`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ door: payload.door, response_text: payload.response_text ?? '' }),
+    },
+  )
+  return parseJson(res)
+}

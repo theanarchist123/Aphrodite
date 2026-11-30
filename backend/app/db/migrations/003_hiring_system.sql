@@ -304,3 +304,31 @@ CREATE TABLE IF NOT EXISTS accommodations (
   status TEXT NOT NULL DEFAULT 'requested',
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS case_embeddings (
+  id TEXT PRIMARY KEY,
+  case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+  evidence_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE,
+  modality TEXT NOT NULL,
+  vector_blob BLOB NOT NULL,
+  quality TEXT NOT NULL,
+  frames_used INTEGER NOT NULL DEFAULT 0,
+  model_name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_embeddings_ws ON case_embeddings(case_id, modality);
+
+CREATE TABLE IF NOT EXISTS case_comparisons (
+  id TEXT PRIMARY KEY,
+  case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+  evidence_a_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE,
+  evidence_b_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE,
+  modality TEXT NOT NULL,
+  similarity REAL,
+  band TEXT NOT NULL,
+  quality_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_comparisons_case ON case_comparisons(case_id);

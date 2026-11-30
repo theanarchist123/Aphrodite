@@ -307,10 +307,10 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
     if face_res.vector is not None:
         await conn.execute(
             """
-            INSERT INTO embeddings (
-                id, candidate_id, stage_id, modality, vector_blob, quality,
-                frames_used, model_name, created_at, case_id, evidence_id
-            ) VALUES (?, ?, ?, 'face', ?, ?, ?, 'InceptionResnetV1-vggface2', ?, ?, ?)
+            INSERT INTO case_embeddings (
+                id, case_id, evidence_id, modality, vector_blob, quality,
+                frames_used, model_name, created_at
+            ) VALUES (?, ?, ?, 'face', ?, ?, ?, 'InceptionResnetV1-vggface2', ?)
             """,
             (
                 str(ULID()),
@@ -320,8 +320,6 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
                 face_res.quality.status,
                 face_res.quality.frames_used,
                 now,
-                case["id"],
-                ev_id,
             ),
         )
 
@@ -496,10 +494,10 @@ async def process_case_media_evidence(
         if vec is not None:
             await conn.execute(
                 """
-                INSERT INTO embeddings (
-                    id, candidate_id, stage_id, modality, vector_blob, quality,
-                    model_name, created_at, case_id, evidence_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO case_embeddings (
+                    id, case_id, evidence_id, modality, vector_blob, quality,
+                    model_name, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(ULID()),
@@ -510,8 +508,6 @@ async def process_case_media_evidence(
                     q_val,
                     "InceptionResnetV1-vggface2" if mod == "face" else "speechbrain-ecapa-voxceleb",
                     now,
-                    case["id"],
-                    ev_id,
                 ),
             )
 
@@ -520,7 +516,7 @@ async def process_case_media_evidence(
         await conn.execute(
             """
             SELECT e.evidence_id, e.modality, e.vector_blob, e.quality, ev.kind
-            FROM embeddings e
+            FROM case_embeddings e
             JOIN evidence ev ON ev.id = e.evidence_id
             WHERE e.case_id = ? AND e.evidence_id != ?
             ORDER BY CASE WHEN ev.kind IN ('identity_anchor', 'selfie') THEN 0 ELSE 1 END,
@@ -556,11 +552,10 @@ async def process_case_media_evidence(
         if res is not None:
             await conn.execute(
                 """
-                INSERT INTO comparisons (
-                    id, candidate_id, stage_a_id, stage_b_id, modality,
-                    similarity, band, quality_note, created_at, case_id,
-                    evidence_a_id, evidence_b_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO case_comparisons (
+                    id, case_id, evidence_a_id, evidence_b_id, modality,
+                    similarity, band, quality_note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(ULID()),
@@ -572,9 +567,6 @@ async def process_case_media_evidence(
                     res.band,
                     res.quality_note,
                     now,
-                    case["id"],
-                    target["evidence_id"],
-                    ev_id,
                 ),
             )
             doubt_hit = evaluate_match_to_doubt(
@@ -594,6 +586,44 @@ async def process_case_media_evidence(
                     evidence_ids=[target["evidence_id"], ev_id],
                     reason=doubt_hit[1],
                 )
+
+    # Cross-case doppelganger check within the same workspace (§8.9)
+    if face_vec is not None and face_q == "good":
+        other_rows = await (
+            await conn.execute(
+                """
+                SELECT e.case_id, e.evidence_id, e.vector_blob, c.ref AS other_ref,
+                       c.candidate_name AS other_name
+                FROM case_embeddings e
+                JOIN cases c ON c.id = e.case_id
+                WHERE c.workspace_id = ? AND e.case_id != ?
+                  AND e.modality = 'face' AND e.quality = 'good'
+                  AND c.closed_at IS NULL
+                """,
+                (case["workspace_id"], case["id"]),
+            )
+        ).fetchall()
+        import numpy as np
+
+        for orow in other_rows:
+            ovec = unpack_vector(orow["vector_blob"])
+            cos = float(np.dot(face_vec, ovec))
+            if cos >= float(t_cfg.get("doppelganger_match", 0.72)):
+                other_eid = orow["evidence_id"] or ""
+                ev_list = [eid for eid in (ev_id, other_eid) if eid]
+                await raise_doubt_dedup(
+                    conn,
+                    case_id=case["id"],
+                    workspace_id=case["workspace_id"],
+                    doubt_type="identity_shared",
+                    raised_by="cross_case_matcher",
+                    evidence_ids=ev_list,
+                    reason=(
+                        f"Face signal closely matches active case {orow['other_ref']} "
+                        f"({round(cos * 100)}% similarity)."
+                    ),
+                )
+                break
 
     if any(d.get("flagged") for d in detectors):
         flagged_names = ", ".join(d["id"] for d in detectors if d.get("flagged"))

@@ -67,6 +67,12 @@ const ExhibitPage = lazy(() =>
 const PrompterPage = lazy(() =>
   import('@/routes/studio/PrompterPage').then((m) => ({ default: m.PrompterPage })),
 )
+const DoubtDeskPage = lazy(() =>
+  import('@/routes/studio/DoubtDeskPage').then((m) => ({ default: m.DoubtDeskPage })),
+)
+const ChallengeRoomPage = lazy(() =>
+  import('@/routes/passage/ChallengeRoomPage').then((m) => ({ default: m.ChallengeRoomPage })),
+)
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
@@ -218,7 +224,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'doubts',
-        element: <PhaseStub title="Doubt Desk" detail="Doubt Desk activates in Phase P4." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <DoubtDeskPage />
+          </Suspense>
+        ),
       },
       {
         path: 'insights',
@@ -261,6 +271,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<RouteFallback />}>
             <ProofRoomPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'doubt/:id',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ChallengeRoomPage />
           </Suspense>
         ),
       },

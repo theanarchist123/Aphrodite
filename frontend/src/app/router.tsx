@@ -3,7 +3,6 @@ import { createBrowserRouter } from 'react-router-dom'
 import { Layout } from '@/app/Layout'
 import { PassageLayout } from '@/app/PassageLayout'
 import { StudioLayout } from '@/app/StudioLayout'
-import { Panel } from '@/components/ui/Panel'
 import { AnalyzePage } from '@/routes/analyze/AnalyzePage'
 import { LandingPage } from '@/routes/public/LandingPage'
 
@@ -88,6 +87,9 @@ const OfferViewPage = lazy(() =>
 const YourDataPage = lazy(() =>
   import('@/routes/passage/YourDataPage').then((m) => ({ default: m.YourDataPage })),
 )
+const InsightsPage = lazy(() =>
+  import('@/routes/studio/InsightsPage').then((m) => ({ default: m.InsightsPage })),
+)
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
@@ -115,16 +117,6 @@ function RouteFallback() {
       <p className="note" style={{ margin: 0 }}>
         Loading view…
       </p>
-    </div>
-  )
-}
-
-function PhaseStub({ title, detail }: { title: string; detail: string }) {
-  return (
-    <div className="wrap py-8">
-      <Panel title={title}>
-        <p className="text-sm text-[var(--ink-2)]">{detail}</p>
-      </Panel>
     </div>
   )
 }
@@ -271,7 +263,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'insights',
-        element: <PhaseStub title="Insights" detail="Insights suite activates in Phase P6." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <InsightsPage />
+          </Suspense>
+        ),
       },
       {
         path: 'settings/*',

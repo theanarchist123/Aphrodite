@@ -74,14 +74,33 @@ export function TodayPage() {
         </Link>
       </div>
 
-      {/* Signature 1: Day Dial */}
-      <Panel title="The Day Dial" note="08:00 — 20:00">
-        <div className="relative h-12 rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-4 flex items-center justify-between text-[10px] font-mono text-[var(--ink-3)]">
+      {/* Signature 1: Interactive Day Dial */}
+      <Panel
+        title="The Day Dial"
+        note={`08:00 — 20:00 · ${data?.dial.length ?? 0} scheduled event(s)`}
+      >
+        <div className="relative h-14 rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-4 flex items-center justify-between text-[10px] font-mono text-[var(--ink-3)]">
           <span>08:00</span>
           <span>12:00</span>
           <span>16:00</span>
           <span>20:00</span>
           <div className="absolute inset-x-4 top-1/2 h-px bg-[var(--line-2)] -z-0" />
+          {(data?.dial ?? []).map((item, idx) => {
+            const leftPct = Math.min(88, 12 + idx * 18)
+            const isDeadline = item.kind === 'challenge_deadline'
+            return (
+              <Link
+                key={item.id}
+                to={`/studio/cases/${encodeURIComponent(item.case_id)}`}
+                title={`${item.label} (${new Date(item.scheduled_at).toLocaleTimeString()})`}
+                style={{ left: `${leftPct}%` }}
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap z-10 bg-[var(--bg-deep)] hover:border-[var(--accent)]"
+              >
+                <span className={isDeadline ? 'text-[var(--med)]' : 'text-[var(--seam)]'}>●</span>{' '}
+                {item.label}
+              </Link>
+            )
+          })}
         </div>
       </Panel>
 

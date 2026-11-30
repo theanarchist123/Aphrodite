@@ -914,3 +914,45 @@ export async function requestPassageDataDeletion(token: string) {
   })
   return parseJson(res)
 }
+
+export interface StudioInsightsResponse {
+  days: number
+  tiles: {
+    cases_open: number
+    median_days_to_decision: number
+    doubts_open: number
+    doubts_resolved_30d: number
+  }
+  delta_funnel: Array<{ stage: string; count: number; pct_of_invited: number }>
+  sensor_report_card: Array<{
+    sensor: string
+    total_doubts: number
+    resolved: number
+    dismissed: number
+    unresolved: number
+    dismissal_rate: number
+    false_alarm_warning: boolean
+  }>
+  fairness_lens: {
+    min_group_size: number
+    suppressed_groups_count: number
+    groups: Array<{
+      dimension: string
+      group: string
+      cases_count: number
+      doubt_rate: number
+      dismissal_rate: number
+    }>
+  }
+  burden: {
+    roles: Array<{ role_id: string; role_title: string; median_minutes: number }>
+    proof_room_dropoff_pct: number
+  }
+}
+
+export async function fetchStudioInsights(days = 90): Promise<StudioInsightsResponse> {
+  const res = await fetch(`${API_BASE}/studio/insights?days=${days}`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}

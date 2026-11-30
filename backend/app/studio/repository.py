@@ -14,6 +14,7 @@ from app.studio.schemas import (
     DevEmailOut,
     MembershipOut,
     ProofStateMap,
+    TodayDialItem,
     TodayDocketItem,
     TodayResponse,
     UserOut,
@@ -552,9 +553,60 @@ class StudioRepository:
                 )
             )
         recent = await self.list_audit(workspace_id=workspace_id, limit=8)
+
+        # Populate Day Dial: scheduled interviews + pending challenge deadlines
+        dial: list[TodayDialItem] = []
+        iv_rows = await (
+            await self.conn.execute(
+                """
+                SELECT i.id, i.step, i.scheduled_at, i.case_id, c.candidate_name
+                FROM interviews i
+                JOIN cases c ON c.id = i.case_id
+                WHERE c.workspace_id = ? AND i.status = 'scheduled'
+                ORDER BY COALESCE(i.scheduled_at, i.created_at) ASC
+                LIMIT 10
+                """,
+                (workspace_id,),
+            )
+        ).fetchall()
+        for iv in iv_rows:
+            dial.append(
+                TodayDialItem(
+                    id=iv["id"],
+                    kind="interview",
+                    label=f"{iv['step']} · {iv['candidate_name']}",
+                    case_id=iv["case_id"],
+                    scheduled_at=iv["scheduled_at"] or utc_now_iso(),
+                )
+            )
+        ch_rows = await (
+            await self.conn.execute(
+                """
+                SELECT ch.id, ch.deadline, d.case_id, c.candidate_name
+                FROM challenges ch
+                JOIN doubts d ON d.id = ch.doubt_id
+                JOIN cases c ON c.id = d.case_id
+                WHERE c.workspace_id = ? AND ch.status = 'SENT'
+                ORDER BY ch.deadline ASC
+                LIMIT 10
+                """,
+                (workspace_id,),
+            )
+        ).fetchall()
+        for ch in ch_rows:
+            dial.append(
+                TodayDialItem(
+                    id=ch["id"],
+                    kind="challenge_deadline",
+                    label=f"Challenge due · {ch['candidate_name']}",
+                    case_id=ch["case_id"],
+                    scheduled_at=ch["deadline"],
+                )
+            )
+
         return TodayResponse(
             docket=docket,
-            dial=[],
+            dial=dial,
             recent_resolutions=recent,
             open_doubts_count=len(drows),
         )

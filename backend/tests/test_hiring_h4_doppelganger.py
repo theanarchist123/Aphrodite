@@ -30,6 +30,10 @@ def _portrait_bytes() -> bytes:
     d.ellipse((55, 40, 205, 220), outline=(40, 20, 15), width=4)
     d.ellipse((90, 95, 118, 120), fill=(40, 20, 15))
     d.ellipse((142, 95, 170, 120), fill=(40, 20, 15))
+    d.line((130, 125, 130, 155), fill=(40, 20, 15), width=3)
+    d.arc((100, 155, 160, 185), 10, 170, fill=(40, 20, 15), width=3)
+    for y in range(60, 200, 18):
+        d.line((75, y, 185, y), fill=(180, 120, 90), width=1)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()

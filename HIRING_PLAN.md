@@ -1,3 +1,5 @@
+> **Superseded on 30 Nov 2026 by [MASTER_PLAN.md](MASTER_PLAN.md).** Kept for reference; parts of this build are reused as described in MASTER_PLAN.md §12.
+
 # Aphrodite Hiring Integrity: Implementation Plan
 
 Extends the existing Aphrodite platform. Read alongside [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and the design reference [design/aphrodite-preview.html](design/aphrodite-preview.html).

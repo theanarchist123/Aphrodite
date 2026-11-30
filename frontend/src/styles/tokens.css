@@ -23,10 +23,16 @@
   --serif: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
   --sans: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", Consolas, monospace;
+  --seam: #D8B25A;
+  --seam-light: #9A7420;
+  --proof-open: var(--ink-3);
+  --proof-doubt: var(--med);
+  --sealed: color-mix(in srgb, var(--accent) 20%, var(--panel));
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
+  --seam: #9A7420;
   --bg: #E9E9EF;
   --bg-2: #E1E1EA;
   --panel: #F8F8FB;

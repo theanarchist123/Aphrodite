@@ -1,7 +1,11 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { Layout } from '@/app/Layout'
+import { PassageLayout } from '@/app/PassageLayout'
+import { StudioLayout } from '@/app/StudioLayout'
+import { Panel } from '@/components/ui/Panel'
 import { AnalyzePage } from '@/routes/analyze/AnalyzePage'
+import { LandingPage } from '@/routes/public/LandingPage'
 
 const ReportPage = lazy(() =>
   import('@/routes/report/ReportPage').then((m) => ({ default: m.ReportPage })),
@@ -17,6 +21,12 @@ const AboutPage = lazy(() =>
 )
 const NotFoundPage = lazy(() =>
   import('@/routes/notfound/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+)
+const SignInPage = lazy(() =>
+  import('@/routes/studio/SignInPage').then((m) => ({ default: m.SignInPage })),
+)
+const TodayPage = lazy(() =>
+  import('@/routes/studio/TodayPage').then((m) => ({ default: m.TodayPage })),
 )
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
@@ -49,9 +59,102 @@ function RouteFallback() {
   )
 }
 
+function PhaseStub({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="wrap py-8">
+      <Panel title={title}>
+        <p className="text-sm text-[var(--ink-2)]">{detail}</p>
+      </Panel>
+    </div>
+  )
+}
+
 export const router = createBrowserRouter([
+  // Public Root
   {
     path: '/',
+    element: <LandingPage />,
+  },
+  {
+    path: '/seal',
+    element: <PhaseStub title="Seal Check" detail="Interactive Seal Check activates in Phase P1." />,
+  },
+  {
+    path: '/charter/:workspace',
+    element: <PhaseStub title="Hiring Charter" detail="Public Charter Scroll activates in Phase P1." />,
+  },
+
+  // Studio (Employer)
+  {
+    path: '/studio/signin',
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <SignInPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/studio',
+    element: <StudioLayout />,
+    children: [
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <TodayPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'roles',
+        element: <PhaseStub title="Role Atlas" detail="Loading Role Atlas in Phase P1." />,
+      },
+      {
+        path: 'roles/new',
+        element: <PhaseStub title="Recipe Composer" detail="Recipe Composer activates in Phase P1." />,
+      },
+      {
+        path: 'roles/:id',
+        element: <PhaseStub title="The River" detail="Pipeline River activates in Phase P3." />,
+      },
+      {
+        path: 'cases/:id',
+        element: <PhaseStub title="The Ledger" detail="Four Pillars Ledger activates in Phase P2." />,
+      },
+      {
+        path: 'doubts',
+        element: <PhaseStub title="Doubt Desk" detail="Doubt Desk activates in Phase P4." />,
+      },
+      {
+        path: 'insights',
+        element: <PhaseStub title="Insights" detail="Insights suite activates in Phase P6." />,
+      },
+      {
+        path: 'settings/*',
+        element: <PhaseStub title="Workspace Settings" detail="Settings & domain verification activate in Phase P1." />,
+      },
+    ],
+  },
+
+  // Passage (Candidate)
+  {
+    path: '/p/:token',
+    element: <PassageLayout />,
+    children: [
+      {
+        index: true,
+        element: <PhaseStub title="Invite Landing" detail="Candidate invite seal activates in Phase P1." />,
+      },
+      {
+        path: 'journey',
+        element: <PhaseStub title="Passage" detail="Path of Pearls activates in Phase P2." />,
+      },
+    ],
+  },
+
+  // Detection Lab (/lab) + legacy aliases
+  {
+    path: '/lab',
     element: <Layout />,
     children: [
       { index: true, element: <AnalyzePage /> },
@@ -87,8 +190,77 @@ export const router = createBrowserRouter([
           </Suspense>
         ),
       },
+    ],
+  },
+
+  // Existing direct routes kept accessible
+  {
+    path: '/analyze',
+    element: <Layout />,
+    children: [{ index: true, element: <AnalyzePage /> }],
+  },
+  {
+    path: '/scan/:id',
+    element: <Layout />,
+    children: [
       {
-        path: 'hiring',
+        index: true,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ReportPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+  {
+    path: '/history',
+    element: <Layout />,
+    children: [
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <HistoryPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+  {
+    path: '/observatory',
+    element: <Layout />,
+    children: [
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ObservatoryPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+  {
+    path: '/about',
+    element: <Layout />,
+    children: [
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <AboutPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+  {
+    path: '/hiring',
+    element: <Layout />,
+    children: [
+      {
+        index: true,
         element: (
           <Suspense fallback={<RouteFallback />}>
             <HiringBoardPage />
@@ -96,7 +268,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'hiring/new',
+        path: 'new',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <NewCandidatePage />
@@ -104,7 +276,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'hiring/c/:id',
+        path: 'c/:id',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <CandidateCasePage />
@@ -112,7 +284,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'hiring/alerts',
+        path: 'alerts',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <AlertsPage />
@@ -120,7 +292,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'hiring/observatory',
+        path: 'observatory',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <HiringObservatoryPage />
@@ -128,7 +300,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'hiring/compare',
+        path: 'compare',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <ComparePage />
@@ -136,21 +308,21 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'hiring/c/:id/compare/:a/:b',
+        path: 'c/:id/compare/:a/:b',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <ComparePage />
-          </Suspense>
-        ),
-      },
-      {
-        path: '*',
-        element: (
-          <Suspense fallback={<RouteFallback />}>
-            <NotFoundPage />
           </Suspense>
         ),
       },
     ],
+  },
+  {
+    path: '*',
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <NotFoundPage />
+      </Suspense>
+    ),
   },
 ])

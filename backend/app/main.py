@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.actions import router as actions_router
 from app.api.analyze import router as analyze_router
+from app.api.auth import router as auth_router
 from app.api.candidates import router as hiring_router
 from app.api.history import router as history_router
 from app.api.ingest import router as ingest_router
@@ -40,8 +41,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         await repo.recover_interrupted_scans()
 
         from app.hiring.repository import HiringRepository
+        from app.studio.email import DevEmailSender, SmtpEmailSender
+        from app.studio.repository import StudioRepository
 
         hiring_repo = HiringRepository(conn)
+        studio_repo = StudioRepository(conn, settings)
+        await studio_repo.migrate_legacy_rows()
+        dev_sender = DevEmailSender(conn)
+        email_sender = (
+            SmtpEmailSender(settings, dev_sender)
+            if settings.smtp_host.strip()
+            else dev_sender
+        )
 
         events = EventBus()
         worker = ScanWorker(
@@ -56,6 +67,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         app.state.db = db
         app.state.repo = repo
         app.state.hiring_repo = hiring_repo
+        app.state.studio_repo = studio_repo
+        app.state.email_sender = email_sender
         app.state.events = events
         app.state.worker = worker
 
@@ -124,6 +137,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     application.include_router(analyze_router)
     application.include_router(actions_router)
+    application.include_router(auth_router)
     application.include_router(history_router)
     application.include_router(ingest_router)
     application.include_router(hiring_router)

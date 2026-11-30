@@ -3,11 +3,11 @@ import { Pearl } from '@/components/brand/Pearl'
 import { useTheme } from '@/lib/theme'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Analyze', end: true },
-  { to: '/hiring', label: 'Hiring', end: false },
-  { to: '/history', label: 'History', end: false },
-  { to: '/observatory', label: 'Observatory', end: false },
-  { to: '/about', label: 'About', end: false },
+  { to: '/lab', label: 'Analyze', end: true },
+  { to: '/lab/history', label: 'History', end: false },
+  { to: '/lab/observatory', label: 'Observatory', end: false },
+  { to: '/lab/about', label: 'About', end: false },
+  { to: '/studio', label: 'Studio →', end: false },
 ]
 
 export function Layout() {
@@ -97,6 +97,15 @@ export function Layout() {
       </header>
 
       <main className="wrap" style={{ flex: 1, paddingBlock: '20px 80px', width: '100%' }}>
+        <div className="mb-5 rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-mono text-[var(--ink-2)]">
+            <strong className="text-[var(--ink)]">Detection Lab</strong> · the sensors behind
+            Aphrodite — These sensors raise doubts in Aphrodite hiring. They never decide.
+          </span>
+          <Link to="/" className="font-mono text-[var(--accent)] hover:underline">
+            ← Aphrodite Home
+          </Link>
+        </div>
         <Outlet />
       </main>
 

@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
 
+    # Studio Auth, Signing & Email
+    signing_master_key: str = ""
+    session_cookie_name: str = "aphrodite_session"
+    session_ttl_hours: int = 168
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "no-reply@aphrodite.local"
+
     # YAML-backed values
     yaml_config: dict[str, Any] = Field(default_factory=_load_yaml_config)
 
@@ -163,6 +173,12 @@ class Settings(BaseSettings):
     @property
     def hiring_dir(self) -> Path:
         path = (self.scans_dir.parent / "hiring").resolve()
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def studio_dir(self) -> Path:
+        path = (self.scans_dir.parent / "studio").resolve()
         path.mkdir(parents=True, exist_ok=True)
         return path
 

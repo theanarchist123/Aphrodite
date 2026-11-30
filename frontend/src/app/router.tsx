@@ -46,6 +46,15 @@ const CharterPage = lazy(() =>
 const InviteLandingPage = lazy(() =>
   import('@/routes/passage/InviteLandingPage').then((m) => ({ default: m.InviteLandingPage })),
 )
+const PassagePage = lazy(() =>
+  import('@/routes/passage/PassagePage').then((m) => ({ default: m.PassagePage })),
+)
+const ProofRoomPage = lazy(() =>
+  import('@/routes/passage/ProofRoomPage').then((m) => ({ default: m.ProofRoomPage })),
+)
+const LedgerPage = lazy(() =>
+  import('@/routes/studio/LedgerPage').then((m) => ({ default: m.LedgerPage })),
+)
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
@@ -161,7 +170,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'cases/:id',
-        element: <PhaseStub title="The Ledger" detail="Four Pillars Ledger activates in Phase P2." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <LedgerPage />
+          </Suspense>
+        ),
       },
       {
         path: 'doubts',
@@ -197,7 +210,19 @@ export const router = createBrowserRouter([
       },
       {
         path: 'journey',
-        element: <PhaseStub title="Passage" detail="Path of Pearls activates in Phase P2." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <PassagePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'room',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ProofRoomPage />
+          </Suspense>
+        ),
       },
     ],
   },

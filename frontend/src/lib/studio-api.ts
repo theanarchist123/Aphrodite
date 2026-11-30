@@ -1,8 +1,14 @@
 import { ApiClientError } from '@/lib/api'
 import type {
+  AuditEventOut,
   AuthMeResponse,
   HiringRole,
+  ProofKind,
+  ProofStateMap,
   SealCheckResult,
+  StudioCase,
+  StudioDoubt,
+  StudioEvidence,
   TodayResponse,
   Workspace,
   WorkspaceRole,
@@ -263,6 +269,152 @@ export async function submitAccommodation(
   const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/accommodation`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export interface IdMaskPreviewResponse {
+  preview_id: string
+  doc_type: string
+  preview_data_url: string
+  last4: string
+  mask_method: string
+  mask_verified: boolean
+  boxes_norm: number[][]
+  detectors: Array<{ id: string; flagged: boolean; score?: number | null }>
+}
+
+export async function maskIdCard(
+  token: string,
+  payload: {
+    doc_type: 'aadhaar' | 'pan'
+    image_b64: string
+    manual_boxes_norm?: number[][]
+    last4?: string
+  },
+): Promise<IdMaskPreviewResponse> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/id/mask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function confirmMaskedId(
+  token: string,
+  payload: {
+    preview_id: string
+    doc_type: 'aadhaar' | 'pan'
+    manual_boxes_norm?: number[][]
+    last4?: string
+  },
+): Promise<{
+  saved: boolean
+  doc_id: string
+  evidence_id: string
+  last4: string
+  mask_verified: boolean
+  proof_state: ProofStateMap
+}> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/id/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function fetchPresencePhrase(token: string): Promise<{ phrase: string }> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/presence-phrase`)
+  return parseJson(res)
+}
+
+export async function uploadProofRoomStep(
+  token: string,
+  step: string,
+  formData: FormData,
+): Promise<{
+  complete: boolean
+  upload_id?: string
+  received_chunks?: number
+  total_chunks?: number
+  evidence_id?: string
+  quality?: Record<string, unknown>
+  detectors?: Array<{ id: string; flagged: boolean; score?: number | null }>
+  proof_state?: ProofStateMap
+}> {
+  const res = await fetch(
+    `${API_BASE}/p/${encodeURIComponent(token)}/room/${encodeURIComponent(step)}`,
+    { method: 'POST', body: formData },
+  )
+  return parseJson(res)
+}
+
+export interface PassageJourneyResponse {
+  case: {
+    id: string
+    ref: string
+    candidate_name: string
+    role_title: string
+    stage: string
+    proof_state: ProofStateMap
+    delete_after?: string | null
+  }
+  recipe: HiringRole['recipe']
+  evidence: Array<{
+    id: string
+    kind: string
+    label: string
+    proof: ProofKind
+    step: string
+    created_at: string
+  }>
+  doubts: Array<{
+    id: string
+    proof: ProofKind
+    status: StudioDoubt['status']
+    message: string
+    created_at: string
+  }>
+}
+
+export async function fetchPassageJourney(token: string): Promise<PassageJourneyResponse> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/journey`)
+  return parseJson(res)
+}
+
+export interface StudioCaseDetailResponse {
+  case: StudioCase & { consent_recorded: boolean }
+  id_document: {
+    id: string
+    type: 'aadhaar' | 'pan'
+    last4: string
+    mask_method: string
+    mask_verified: boolean
+    masked_image_url: string
+  } | null
+  evidence: StudioEvidence[]
+  doubts: StudioDoubt[]
+  audit_log: AuditEventOut[]
+}
+
+export async function fetchStudioCase(caseId: string): Promise<StudioCaseDetailResponse> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function waiveCaseProof(
+  caseId: string,
+  payload: { proof: ProofKind; reason: string },
+): Promise<{ proof_state: ProofStateMap }> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/waive`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify(payload),
   })
   return parseJson(res)

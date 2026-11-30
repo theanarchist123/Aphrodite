@@ -14,6 +14,7 @@ from app.api.history import router as history_router
 from app.api.ingest import router as ingest_router
 from app.api.legacy import router as legacy_router
 from app.api.media import router as media_router
+from app.api.proof_room import router as proof_room_router
 from app.api.public_passage import router as public_passage_router
 from app.api.studio_roles import router as studio_roles_router
 from app.db.database import Database
@@ -23,6 +24,7 @@ from app.pipeline.events import EventBus
 from app.pipeline.orchestrator import ScanWorker
 from app.registry import create_registry
 from app.settings import Settings, get_settings
+from app.studio.retention import run_studio_retention
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -89,6 +91,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                             scans_dir=settings.scans_dir,
                             actor="retention_worker",
                         )
+                    await run_studio_retention(
+                        db.conn,
+                        studio_dir=settings.studio_dir,
+                        scans_dir=settings.scans_dir,
+                    )
                 except asyncio.CancelledError:
                     break
                 except Exception as exc:
@@ -145,6 +152,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     application.include_router(hiring_router)
     application.include_router(studio_roles_router)
     application.include_router(public_passage_router)
+    application.include_router(proof_room_router)
     application.include_router(media_router)
     application.include_router(legacy_router)
     return application

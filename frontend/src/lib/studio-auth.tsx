@@ -17,6 +17,7 @@ interface StudioAuthContextValue {
   loading: boolean
   enterSampleMode: () => void
   exitSampleMode: () => Promise<void>
+  completeSignIn: (me: AuthMeResponse) => void
   refreshAuth: () => Promise<void>
 }
 
@@ -65,9 +66,24 @@ export function StudioAuthProvider({ children }: { children: ReactNode }) {
     await signOutStudio().catch(() => undefined)
   }
 
+  function completeSignIn(me: AuthMeResponse) {
+    window.localStorage.removeItem(SAMPLE_KEY)
+    setSampleMode(false)
+    setAuth(me)
+    setLoading(false)
+  }
+
   return (
     <StudioAuthContext.Provider
-      value={{ auth, sampleMode, loading, enterSampleMode, exitSampleMode, refreshAuth }}
+      value={{
+        auth,
+        sampleMode,
+        loading,
+        enterSampleMode,
+        exitSampleMode,
+        completeSignIn,
+        refreshAuth,
+      }}
     >
       {children}
     </StudioAuthContext.Provider>

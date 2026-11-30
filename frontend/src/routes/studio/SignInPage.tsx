@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Pearl } from '@/components/brand/Pearl'
 import { ProofGlyph } from '@/components/studio/ProofGlyph'
@@ -9,12 +9,14 @@ import { useStudioAuth } from '@/lib/studio-auth'
 export function SignInPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const { enterSampleMode, refreshAuth } = useStudioAuth()
+  const { enterSampleMode, completeSignIn } = useStudioAuth()
 
+  const urlTok = params.get('token') ?? ''
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [workspaceName, setWorkspaceName] = useState('')
-  const [token, setToken] = useState(params.get('token') ?? '')
+  const [token, setToken] = useState(urlTok)
+  const verifiedTokenRef = useRef<string>('')
   const [devInbox, setDevInbox] = useState<
     Array<{ id: string; to_email: string; subject: string; link_url?: string | null; created_at: string }>
   >([])
@@ -22,30 +24,34 @@ export function SignInPage() {
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    const urlTok = params.get('token')
-    if (urlTok) {
-      void handleVerify(urlTok)
-    }
-    void fetchDevInbox()
-      .then(setDevInbox)
-      .catch(() => undefined)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   async function handleVerify(rawToken: string) {
     setBusy(true)
     setErr(null)
     try {
-      await verifyMagicToken(rawToken)
-      await refreshAuth()
-      navigate('/studio')
+      const me = await verifyMagicToken(rawToken)
+      completeSignIn(me)
+      navigate('/studio', { replace: true })
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'Invalid or expired link.')
     } finally {
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    void fetchDevInbox()
+      .then(setDevInbox)
+      .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    if (urlTok && verifiedTokenRef.current !== urlTok) {
+      verifiedTokenRef.current = urlTok
+      setToken(urlTok)
+      void handleVerify(urlTok)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlTok])
 
   async function onRequestLink(e: FormEvent) {
     e.preventDefault()
@@ -61,10 +67,12 @@ export function SignInPage() {
       })
       if (res.dev_token) {
         setToken(res.dev_token)
-        setMsg('Dev magic link generated below. Click "Verify & Enter Studio" to sign in.')
-      } else {
-        setMsg('Sign-in link sent to your inbox.')
+        verifiedTokenRef.current = res.dev_token
+        setMsg('Dev magic link generated — signing you into Studio…')
+        await handleVerify(res.dev_token)
+        return
       }
+      setMsg('Sign-in link sent to your inbox.')
       const inbox = await fetchDevInbox().catch(() => [])
       setDevInbox(inbox)
     } catch (error) {

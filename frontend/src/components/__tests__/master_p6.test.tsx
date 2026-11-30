@@ -25,6 +25,7 @@ describe('Master Plan P6 Insights UI', () => {
       sampleMode: true,
       enterSampleMode: () => {},
       exitSampleMode: async () => {},
+      completeSignIn: () => {},
       refreshAuth: async () => {},
     })
 

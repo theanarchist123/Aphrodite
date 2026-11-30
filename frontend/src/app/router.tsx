@@ -55,6 +55,18 @@ const ProofRoomPage = lazy(() =>
 const LedgerPage = lazy(() =>
   import('@/routes/studio/LedgerPage').then((m) => ({ default: m.LedgerPage })),
 )
+const RiverPage = lazy(() =>
+  import('@/routes/studio/RiverPage').then((m) => ({ default: m.RiverPage })),
+)
+const ClaimMapPage = lazy(() =>
+  import('@/routes/studio/ClaimMapPage').then((m) => ({ default: m.ClaimMapPage })),
+)
+const ExhibitPage = lazy(() =>
+  import('@/routes/studio/ExhibitPage').then((m) => ({ default: m.ExhibitPage })),
+)
+const PrompterPage = lazy(() =>
+  import('@/routes/studio/PrompterPage').then((m) => ({ default: m.PrompterPage })),
+)
 const ComparePage = lazy(() =>
   import('@/routes/hiring/ComparePage').then((m) => ({ default: m.ComparePage })),
 )
@@ -166,13 +178,41 @@ export const router = createBrowserRouter([
       },
       {
         path: 'roles/:id',
-        element: <PhaseStub title="The River" detail="Pipeline River activates in Phase P3." />,
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <RiverPage />
+          </Suspense>
+        ),
       },
       {
         path: 'cases/:id',
         element: (
           <Suspense fallback={<RouteFallback />}>
             <LedgerPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'cases/:id/claims',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ClaimMapPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'cases/:id/exhibits/:eid',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <ExhibitPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'interviews/:id',
+        element: (
+          <Suspense fallback={<RouteFallback />}>
+            <PrompterPage />
           </Suspense>
         ),
       },

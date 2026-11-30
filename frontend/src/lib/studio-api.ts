@@ -5,8 +5,10 @@ import type {
   HiringRole,
   ProofKind,
   ProofStateMap,
+  RoleRequirement,
   SealCheckResult,
   StudioCase,
+  StudioClaim,
   StudioDoubt,
   StudioEvidence,
   TodayResponse,
@@ -416,6 +418,229 @@ export async function waiveCaseProof(
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
     body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function uploadCaseResume(
+  caseId: string,
+  payload: { text?: string; filename?: string; file?: File },
+): Promise<{ case_id: string; ref: string; chars: number; resume_text: string }> {
+  if (payload.file) {
+    const fd = new FormData()
+    fd.append('file', payload.file)
+    const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/resume`, {
+      method: 'POST',
+      credentials: 'include',
+      body: fd,
+    })
+    return parseJson(res)
+  }
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/resume`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ text: payload.text ?? '', filename: payload.filename ?? 'resume.txt' }),
+  })
+  return parseJson(res)
+}
+
+export async function fetchCaseClaims(caseId: string): Promise<{
+  case_id: string
+  requirements: RoleRequirement[]
+  resume_text: string
+  claims: StudioClaim[]
+}> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/claims`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function extractCaseClaims(caseId: string): Promise<{ claims: StudioClaim[] }> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/claims/extract`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function patchClaim(
+  claimId: string,
+  payload: {
+    status?: 'pending' | 'approved' | 'removed'
+    text?: string
+    type?: string
+    requirement_ids?: string[]
+  },
+) {
+  const res = await fetch(`${API_BASE}/claims/${encodeURIComponent(claimId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function createInterview(
+  caseId: string,
+  payload: { step: string; question_ids?: string[] },
+): Promise<{ id: string; case_id: string; step: string; status: string }> {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/interviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export interface InterviewKitResponse {
+  interview: {
+    id: string
+    case_id: string
+    case_ref: string
+    candidate_name: string
+    role_title: string
+    step: string
+    status: string
+    scheduled_at?: string | null
+    recording_evidence_id?: string | null
+    proof_state: ProofStateMap
+  }
+  requirements: RoleRequirement[]
+  approved_claims: Array<{
+    id: string
+    type: string
+    text: string
+    requirement_ids: string[]
+    evidence_status: string
+    questions: Array<{
+      id: string
+      text: string
+      ladder: string[]
+      reached_rung?: number | null
+    }>
+  }>
+  ratings: Array<{
+    id: string
+    user_id: string
+    sealed: boolean
+    submitted_at: string
+    scores: Record<string, number> | null
+    recommendation: string | null
+    notes: string | null
+  }>
+}
+
+export async function fetchInterviewKit(interviewId: string): Promise<InterviewKitResponse> {
+  const res = await fetch(`${API_BASE}/interviews/${encodeURIComponent(interviewId)}/kit`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function markInterviewLadder(
+  interviewId: string,
+  payload: { question_id: string; rung: 1 | 2 | 3 },
+) {
+  const res = await fetch(`${API_BASE}/interviews/${encodeURIComponent(interviewId)}/marks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function uploadInterviewRecording(interviewId: string, file: File) {
+  const fd = new FormData()
+  fd.append('file', file)
+  const res = await fetch(`${API_BASE}/interviews/${encodeURIComponent(interviewId)}/recording`, {
+    method: 'POST',
+    credentials: 'include',
+    body: fd,
+  })
+  return parseJson(res)
+}
+
+export async function submitSealedRating(
+  interviewId: string,
+  payload: {
+    scores: Record<string, number>
+    recommendation: 'strong_yes' | 'yes' | 'mixed' | 'no'
+    notes: string
+  },
+): Promise<{ id: string; sealed: boolean; submitted_at: string }> {
+  const res = await fetch(`${API_BASE}/interviews/${encodeURIComponent(interviewId)}/rating`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  return parseJson(res)
+}
+
+export async function fetchRoleRiver(roleId: string): Promise<{
+  role: {
+    id: string
+    title: string
+    team: string
+    location_policy: string
+    target_days_per_stage: number
+    stages: string[]
+  }
+  cases: Array<{
+    id: string
+    ref: string
+    candidate_name: string
+    stage: string
+    days_in_stage: number
+    stuck: boolean
+    proof_state: ProofStateMap
+    open_doubts_count: number
+    created_at: string
+  }>
+}> {
+  const res = await fetch(`${API_BASE}/roles/${encodeURIComponent(roleId)}/river`, {
+    credentials: 'include',
+  })
+  return parseJson(res)
+}
+
+export async function moveCaseStage(caseId: string, stage: string) {
+  const res = await fetch(`${API_BASE}/cases/${encodeURIComponent(caseId)}/stage`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ stage }),
+  })
+  return parseJson(res)
+}
+
+export async function fetchEvidenceExhibit(evidenceId: string): Promise<{
+  id: string
+  case_id: string
+  case_ref: string
+  candidate_name: string
+  kind: string
+  label: string
+  proof: ProofKind
+  step: string
+  media_path?: string | null
+  quality: Record<string, unknown>
+  detectors: Array<{ id: string; flagged: boolean; score?: number | null }>
+  speaker_turns: Array<{ start: number; end: number; speaker: string; text?: string }>
+  metadata: Record<string, unknown>
+  captured_at: string
+  captured_by: string
+  delete_after?: string | null
+  doubts: Array<{ id: string; type: string; status: string; reason: string }>
+  audit_log: AuditEventOut[]
+}> {
+  const res = await fetch(`${API_BASE}/evidence/${encodeURIComponent(evidenceId)}`, {
+    credentials: 'include',
   })
   return parseJson(res)
 }

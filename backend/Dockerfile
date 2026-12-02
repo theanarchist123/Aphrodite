@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 # Install CPU PyTorch wheels first, then backend package dependencies
-COPY backend/pyproject.toml ./
+COPY pyproject.toml ./
 RUN pip install --no-cache-dir --upgrade pip \
   && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
   torch torchvision torchaudio \
@@ -27,9 +27,9 @@ RUN pip install --no-cache-dir --upgrade pip \
   "uvicorn[standard]" \
   && pip install --no-cache-dir --no-deps facenet-pytorch
 
-COPY backend/app ./app
-COPY backend/config.yaml ./config.yaml
-COPY backend/scam_patterns.yaml ./scam_patterns.yaml
+COPY app ./app
+COPY config.yaml ./config.yaml
+COPY scam_patterns.yaml ./scam_patterns.yaml
 
 RUN mkdir -p /app/data /app/models
 

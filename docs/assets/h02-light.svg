@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 146" width="1200" height="146" role="img" aria-label="02 Four proofs"><defs>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0.00" stop-color="#B02F68"/><stop offset="0.33" stop-color="#7A3A9E"/><stop offset="0.67" stop-color="#5B3FBF"/><stop offset="1.00" stop-color="#1D6E9E"/></linearGradient>
+<linearGradient id="nacre" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#FFC9DC"/><stop offset="0.25" stop-color="#CBB4FF"/><stop offset="0.50" stop-color="#A8DEFF"/><stop offset="0.75" stop-color="#BFF5DE"/><stop offset="1.00" stop-color="#FFE9C4"/></linearGradient>
+<radialGradient id="shine" cx="0.34" cy="0.28" r="0.75">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+<stop offset="0.28" stop-color="#FFFFFF" stop-opacity="0.12"/>
+<stop offset="1" stop-color="#1E143C" stop-opacity="0.32"/>
+</radialGradient>
+<radialGradient id="ga"><stop offset="0" stop-color="#966EF0" stop-opacity="0.22"/><stop offset="1" stop-color="#966EF0" stop-opacity="0"/></radialGradient>
+<radialGradient id="gb"><stop offset="0" stop-color="#F06EA0" stop-opacity="0.15"/><stop offset="1" stop-color="#F06EA0" stop-opacity="0"/></radialGradient>
+</defs><style>
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 2.2s ease .2s forwards}
+.slide{animation:sl 2.2s ease .2s both}
+@keyframes dr{to{stroke-dashoffset:0}}
+@keyframes sl{from{transform:translateX(0)}to{transform:translateX(1120px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><ellipse cx="180" cy="60" rx="260" ry="70" fill="url(#ga)"/><text x="40" y="70" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="15" fill="#6E6886" text-anchor="start" letter-spacing="4">02</text><text x="92" y="76" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="46" fill="#17132A" text-anchor="start" font-weight="500">Four proofs</text><text x="94" y="108" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="16" fill="#48425F" text-anchor="start" >One mark, shared by the employer and the candidate.</text><line class="draw" x1="40" y1="130" x2="1160" y2="130" stroke="url(#word)" stroke-width="2" stroke-linecap="round" pathLength="1"/><g class="slide"><circle cx="40" cy="130" r="7" fill="url(#nacre)"/><circle cx="40" cy="130" r="7" fill="url(#shine)"/></g></svg>

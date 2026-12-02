@@ -11,7 +11,10 @@
 <radialGradient id="gb"><stop offset="0" stop-color="#F06EA0" stop-opacity="0.15"/><stop offset="1" stop-color="#F06EA0" stop-opacity="0"/></radialGradient>
 </defs>
 
-<clipPath id="card"><rect width="1200" height="394" rx="22"/></clipPath>
+<style>
+rect[rx="8"]{animation:pl 1s cubic-bezier(.2,.9,.3,1) both}
+@keyframes pl{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><clipPath id="card"><rect width="1200" height="394" rx="22"/></clipPath>
 <g clip-path="url(#card)">
 <rect width="1200" height="394" fill="#E9E9EF"/>
 <ellipse cx="600" cy="0" rx="620" ry="250" fill="url(#ga)"/>

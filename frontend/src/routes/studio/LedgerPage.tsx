@@ -94,7 +94,14 @@ export function LedgerPage() {
     )
   }
 
-  const { case: c, id_document: idDoc, evidence, doubts, audit_log: auditLog } = query.data
+  const {
+    case: c,
+    id_document: idDoc,
+    evidence,
+    doubts,
+    comparisons = [],
+    audit_log: auditLog,
+  } = query.data
   const openDoubts = doubts.filter((d) =>
     ['RAISED', 'CHALLENGE_SENT', 'RESPONDED', 'UNDER_REVIEW'].includes(d.status),
   )
@@ -199,18 +206,29 @@ export function LedgerPage() {
                       Awaiting stone
                     </div>
                   ) : (
-                    stones.map((st) => (
-                      <Link
-                        key={st.id}
-                        to={`/studio/cases/${encodeURIComponent(c.id)}/exhibits/${encodeURIComponent(st.id)}`}
-                        className="rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] px-3 py-2 text-xs hover:border-[var(--accent)] transition"
-                      >
-                        <div className="font-medium text-[var(--ink)] truncate">{st.label}</div>
-                        <div className="text-[10px] font-mono text-[var(--ink-3)]">
-                          {st.kind}
-                        </div>
-                      </Link>
-                    ))
+                    stones.map((st) => {
+                      const stFlagged = st.detectors.some((d) => d.flagged)
+                      const noFace = st.quality?.face === 'unavailable'
+                      return (
+                        <Link
+                          key={st.id}
+                          to={`/studio/cases/${encodeURIComponent(c.id)}/exhibits/${encodeURIComponent(st.id)}`}
+                          className="rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] px-3 py-2 text-xs hover:border-[var(--accent)] transition"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="font-medium text-[var(--ink)] truncate">{st.label}</div>
+                            {(stFlagged || noFace) && (
+                              <span className="font-mono text-[10px] text-[var(--high)] shrink-0">
+                                {stFlagged ? 'Flagged' : 'No face'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-mono text-[var(--ink-3)]">
+                            {st.kind}
+                          </div>
+                        </Link>
+                      )
+                    })
                   )}
                   {pillarDoubts.map((db) => (
                     <div
@@ -302,6 +320,43 @@ export function LedgerPage() {
         </div>
 
         <div className="flex flex-col gap-4">
+          {comparisons.length > 0 && (
+            <Panel title="Biometric Match Checks" note={`${comparisons.length} comparison(s)`}>
+              <ul className="flex flex-col gap-2 text-xs">
+                {comparisons.map((cmp) => {
+                  const toneColor =
+                    cmp.band === 'mismatch'
+                      ? 'var(--crit)'
+                      : cmp.band === 'match'
+                        ? 'var(--low)'
+                        : 'var(--med)'
+                  return (
+                    <li
+                      key={cmp.id}
+                      className="rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-mono">
+                        <span className="uppercase text-[var(--ink)]">{cmp.modality}</span>
+                        <span style={{ color: toneColor }}>
+                          {cmp.similarity != null ? `${Math.round(cmp.similarity * 100)}% ` : ''}
+                          ({cmp.band})
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-3)] truncate mt-0.5">
+                        {cmp.label_a ?? 'Anchor'} vs {cmp.label_b ?? 'Upload'}
+                      </div>
+                      {cmp.quality_note && (
+                        <div className="text-[10px] text-[var(--ink-2)] mt-0.5">
+                          {cmp.quality_note}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </Panel>
+          )}
+
           <Panel title="Consent, Privacy & ID Anchor">
             <div className="flex flex-col gap-3 text-xs text-[var(--ink-2)]">
               <div className="flex items-center gap-2">

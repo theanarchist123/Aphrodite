@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 412" width="1200" height="412" role="img" aria-label="Six core features: Seal Check, Proof Room, Doubt Desk, Sealed Reveal, Day One Gate, Delete by default">
+<defs>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0.00" stop-color="#FFD3E2"/><stop offset="0.33" stop-color="#D9C8FF"/><stop offset="0.67" stop-color="#BDE8FF"/><stop offset="1.00" stop-color="#C8F7E4"/></linearGradient>
+<linearGradient id="nacre" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#FFC9DC"/><stop offset="0.25" stop-color="#CBB4FF"/><stop offset="0.50" stop-color="#A8DEFF"/><stop offset="0.75" stop-color="#BFF5DE"/><stop offset="1.00" stop-color="#FFE9C4"/></linearGradient>
+<radialGradient id="shine" cx="0.34" cy="0.28" r="0.75">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+<stop offset="0.28" stop-color="#FFFFFF" stop-opacity="0.12"/>
+<stop offset="1" stop-color="#1E143C" stop-opacity="0.32"/>
+</radialGradient>
+<radialGradient id="ga"><stop offset="0" stop-color="#BE96FF" stop-opacity="0.2"/><stop offset="1" stop-color="#BE96FF" stop-opacity="0"/></radialGradient>
+<radialGradient id="gb"><stop offset="0" stop-color="#FF96BE" stop-opacity="0.14"/><stop offset="1" stop-color="#FF96BE" stop-opacity="0"/></radialGradient>
+</defs>
+<style>
+.card{animation:cd .9s cubic-bezier(.2,.9,.3,1) both}
+.ic{animation:ic 6s ease-in-out infinite}
+.lid{animation:ld 4s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom}
+.dl{animation:dl 4s ease-in-out infinite}.dr2{animation:dr 4s ease-in-out infinite}
+@keyframes cd{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes ic{50%{transform:translateY(-5px)}}
+@keyframes ld{0%,30%{transform:none}55%,85%{transform:translateY(-6px) rotate(-8deg)}100%{transform:none}}
+@keyframes dl{0%,25%{transform:none}55%,80%{transform:translateX(-12px)}100%{transform:none}}
+@keyframes dr{0%,25%{transform:none}55%,80%{transform:translateX(12px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<clipPath id="card"><rect width="1200" height="412" rx="22"/></clipPath>
+<g clip-path="url(#card)">
+<rect width="1200" height="412" fill="#0A0A12"/>
+<ellipse cx="600" cy="20" rx="620" ry="170" fill="url(#ga)"/>
+<g class="card" style="animation-delay:0.00s"><rect x="48" y="28" width="360" height="168" rx="18" fill="#13141F" stroke="#2A2940"/>
+<g class="ic" style="animation-delay:0.0s"><circle cx="102" cy="84" r="26" fill="none" stroke="#827C96" stroke-dasharray="3 5"/><circle cx="102" cy="84" r="17" fill="url(#nacre)"/><circle cx="102" cy="84" r="17" fill="url(#shine)"/><path d="M 95 84 l 5 6 l 10 -12" fill="none" stroke="#D8B25A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="156" y="76" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#827C96" text-anchor="start" letter-spacing="3">01</text>
+<text x="156" y="104" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="26" fill="#F1EDF7" text-anchor="start" >Seal Check</text>
+<text x="76" y="146" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Anyone can verify an invitation or offer.</text>
+<text x="76" y="166" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Fake recruiters get caught.</text>
+</g>
+<g class="card" style="animation-delay:0.12s"><rect x="432" y="28" width="360" height="168" rx="18" fill="#13141F" stroke="#2A2940"/>
+<g class="ic" style="animation-delay:0.4s"><ellipse cx="486" cy="84" rx="19" ry="26" fill="none" stroke="#827C96" stroke-width="2" stroke-dasharray="4 4"/><circle cx="486" cy="81" r="10" fill="url(#nacre)"/><circle cx="486" cy="81" r="10" fill="url(#shine)"/><rect x="474" y="93" width="24" height="6" rx="3" fill="#827C96" opacity=".6"/></g>
+<text x="540" y="76" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#827C96" text-anchor="start" letter-spacing="3">02</text>
+<text x="540" y="104" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="26" fill="#F1EDF7" text-anchor="start" >Proof Room</text>
+<text x="460" y="146" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Quiet capture: ID card, live selfie, spoken</text>
+<text x="460" y="166" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >phrase and head turn.</text>
+</g>
+<g class="card" style="animation-delay:0.24s"><rect x="816" y="28" width="360" height="168" rx="18" fill="#13141F" stroke="#2A2940"/>
+<g class="ic" style="animation-delay:0.8s"><circle cx="870" cy="84" r="24" fill="url(#nacre)"/><circle cx="870" cy="84" r="24" fill="url(#shine)"/><path d="M 861.2727272727273 61.09090909090909 L 873.2727272727273 77.45454545454545 L 864.5454545454545 89.45454545454545 L 880.9090909090909 106.9090909090909" fill="none" stroke="#D8B25A" stroke-width="4.363636363636363" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="924" y="76" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#827C96" text-anchor="start" letter-spacing="3">03</text>
+<text x="924" y="104" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="26" fill="#F1EDF7" text-anchor="start" >Doubt Desk</text>
+<text x="844" y="146" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Sensors raise doubts. A person decides.</text>
+<text x="844" y="166" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Every doubt has a way out.</text>
+</g>
+<g class="card" style="animation-delay:0.36s"><rect x="48" y="220" width="360" height="168" rx="18" fill="#13141F" stroke="#2A2940"/>
+<g class="ic" style="animation-delay:1.2s"><g class="lid" style="animation-delay:0.0s"><rect x="66" y="262" width="20" height="28" rx="5" fill="url(#nacre)"/></g><rect x="66" y="262" width="20" height="28" rx="5" fill="none" stroke="#827C96" opacity=".5"/><g class="lid" style="animation-delay:0.15s"><rect x="92" y="262" width="20" height="28" rx="5" fill="url(#nacre)"/></g><rect x="92" y="262" width="20" height="28" rx="5" fill="none" stroke="#827C96" opacity=".5"/><g class="lid" style="animation-delay:0.3s"><rect x="118" y="262" width="20" height="28" rx="5" fill="url(#nacre)"/></g><rect x="118" y="262" width="20" height="28" rx="5" fill="none" stroke="#827C96" opacity=".5"/></g>
+<text x="156" y="268" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#827C96" text-anchor="start" letter-spacing="3">04</text>
+<text x="156" y="296" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="26" fill="#F1EDF7" text-anchor="start" >Sealed Reveal</text>
+<text x="76" y="338" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Interview ratings stay sealed, then open</text>
+<text x="76" y="358" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >together. No anchoring.</text>
+</g>
+<g class="card" style="animation-delay:0.48s"><rect x="432" y="220" width="360" height="168" rx="18" fill="#13141F" stroke="#2A2940"/>
+<g class="ic" style="animation-delay:1.6s"><g class="dl"><rect x="462" y="252" width="24" height="48" rx="3" fill="url(#nacre)"/></g><g class="dr2"><rect x="486" y="252" width="24" height="48" rx="3" fill="url(#nacre)"/></g></g>
+<text x="540" y="268" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#827C96" text-anchor="start" letter-spacing="3">05</text>
+<text x="540" y="296" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="26" fill="#F1EDF7" text-anchor="start" >Day One Gate</text>
+<text x="460" y="338" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Confirms the person who joined is the</text>
+<text x="460" y="358" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >person who was hired.</text>
+</g>
+<g class="card" style="animation-delay:0.60s"><rect x="816" y="220" width="360" height="168" rx="18" fill="#13141F" stroke="#2A2940"/>
+<g class="ic" style="animation-delay:2.0s"><line x1="840" y1="286" x2="900" y2="286" stroke="#827C96" stroke-width="2"/><line x1="840" y1="286" x2="840" y2="276" stroke="#827C96" stroke-width="2"/><line x1="850" y1="286" x2="850" y2="280" stroke="#827C96" stroke-width="2"/><line x1="860" y1="286" x2="860" y2="280" stroke="#827C96" stroke-width="2"/><line x1="870" y1="286" x2="870" y2="276" stroke="#827C96" stroke-width="2"/><line x1="880" y1="286" x2="880" y2="280" stroke="#827C96" stroke-width="2"/><line x1="890" y1="286" x2="890" y2="280" stroke="#827C96" stroke-width="2"/><line x1="900" y1="286" x2="900" y2="276" stroke="#827C96" stroke-width="2"/><text x="870" y="274" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="17" fill="#D8B25A" text-anchor="middle" font-weight="500">30d</text></g>
+<text x="924" y="268" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#827C96" text-anchor="start" letter-spacing="3">06</text>
+<text x="924" y="296" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="26" fill="#F1EDF7" text-anchor="start" >Delete by default</text>
+<text x="844" y="338" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >Personal data is erased 30 days after a</text>
+<text x="844" y="358" font-family="'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif" font-size="14.5" fill="#B5AFC6" text-anchor="start" >case closes.</text>
+</g>
+</g>
+<rect x="0.5" y="0.5" width="1199" height="411" rx="22" fill="none" stroke="#2A2940"/>
+</svg>

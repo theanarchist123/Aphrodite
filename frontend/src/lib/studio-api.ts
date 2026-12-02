@@ -283,6 +283,9 @@ export interface IdMaskPreviewResponse {
   last4: string
   mask_method: string
   mask_verified: boolean
+  doc_recognized?: boolean
+  face_detected?: boolean
+  warnings?: string[]
   boxes_norm: number[][]
   detectors: Array<{ id: string; flagged: boolean; score?: number | null }>
 }
@@ -318,6 +321,10 @@ export async function confirmMaskedId(
   evidence_id: string
   last4: string
   mask_verified: boolean
+  doc_recognized?: boolean
+  face_detected?: boolean
+  warnings?: string[]
+  doubts?: Array<{ id: string; type: string; reason: string }>
   proof_state: ProofStateMap
 }> {
   const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/id/confirm`, {
@@ -333,11 +340,7 @@ export async function fetchPresencePhrase(token: string): Promise<{ phrase: stri
   return parseJson(res)
 }
 
-export async function uploadProofRoomStep(
-  token: string,
-  step: string,
-  formData: FormData,
-): Promise<{
+export interface ProofRoomUploadResponse {
   complete: boolean
   upload_id?: string
   received_chunks?: number
@@ -345,8 +348,24 @@ export async function uploadProofRoomStep(
   evidence_id?: string
   quality?: Record<string, unknown>
   detectors?: Array<{ id: string; flagged: boolean; score?: number | null }>
+  comparisons?: Array<{
+    modality: string
+    against_kind: string
+    similarity: number | null
+    band: string
+    quality_note?: string | null
+  }>
+  doubts?: Array<{ id: string; type: string; reason: string }>
+  warnings?: string[]
+  verified?: boolean
   proof_state?: ProofStateMap
-}> {
+}
+
+export async function uploadProofRoomStep(
+  token: string,
+  step: string,
+  formData: FormData,
+): Promise<ProofRoomUploadResponse> {
   const res = await fetch(
     `${API_BASE}/p/${encodeURIComponent(token)}/room/${encodeURIComponent(step)}`,
     { method: 'POST', body: formData },
@@ -371,6 +390,8 @@ export interface PassageJourneyResponse {
     label: string
     proof: ProofKind
     step: string
+    flagged?: boolean
+    needs_retry?: boolean
     created_at: string
   }>
   doubts: Array<{
@@ -399,6 +420,18 @@ export interface StudioCaseDetailResponse {
   } | null
   evidence: StudioEvidence[]
   doubts: StudioDoubt[]
+  comparisons?: Array<{
+    id: string
+    evidence_a_id: string
+    evidence_b_id: string
+    modality: string
+    similarity: number | null
+    band: string
+    quality_note: string
+    label_a?: string | null
+    label_b?: string | null
+    created_at: string
+  }>
   audit_log: AuditEventOut[]
 }
 

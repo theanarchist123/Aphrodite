@@ -164,7 +164,7 @@ class Settings(BaseSettings):
                 "quality": {
                     "min_face_width_px": 80,
                     "min_blur_variance": 40.0,
-                    "min_speech_seconds": 10.0,
+                    "min_speech_seconds": 3.0,
                 },
                 "retention_days_after_decision": 30,
             },

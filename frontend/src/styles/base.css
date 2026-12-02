@@ -98,6 +98,7 @@ h3 {
   gap: 9px;
   border: 1px solid var(--line-2);
   background: none;
+  color: var(--ink);
   border-radius: 999px;
   padding: 11px 20px;
   font-weight: 600;

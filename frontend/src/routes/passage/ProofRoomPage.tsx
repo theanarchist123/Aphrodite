@@ -1,19 +1,32 @@
 import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Camera, CheckCircle2, EyeOff, Mic, ShieldCheck, Sparkles, Upload } from 'lucide-react'
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  EyeOff,
+  Mic,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+} from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { FourPearlRow } from '@/components/studio/ProofGlyph'
 import { Panel } from '@/components/ui/Panel'
 import {
   confirmMaskedId,
+  fetchPassageLanding,
   fetchPresencePhrase,
   maskIdCard,
   uploadProofRoomStep,
   type IdMaskPreviewResponse,
+  type ProofRoomUploadResponse,
 } from '@/lib/studio-api'
 import type { ProofStateMap } from '@/lib/studio-types'
 
 type RoomStep = 'tuning' | 'anchor' | 'presence' | 'screening' | 'sealed'
+type UploadSlot = 'selfie' | 'phrase' | 'headturn' | 'screening'
 
 const STEP_LABELS: Array<{ id: RoomStep; title: string }> = [
   { id: 'tuning', title: '1 · Tuning' },
@@ -40,11 +53,11 @@ async function uploadChunked(
   step: string,
   file: File,
   extra: Record<string, string>,
-) {
+): Promise<ProofRoomUploadResponse> {
   const CHUNK_SIZE = 768 * 1024
   const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE))
   const uploadId = `up-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  let lastRes: Awaited<ReturnType<typeof uploadProofRoomStep>> | null = null
+  let lastRes: ProofRoomUploadResponse | null = null
 
   for (let i = 0; i < totalChunks; i += 1) {
     const slice = file.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)
@@ -59,6 +72,98 @@ async function uploadChunked(
     lastRes = await uploadProofRoomStep(token, step, fd)
   }
   return lastRes!
+}
+
+function VerificationOutcomeBanner({
+  error,
+  result,
+  okLabel,
+}: {
+  error?: string | null
+  result?: ProofRoomUploadResponse | null
+  okLabel: string
+}) {
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="rounded-xl border border-[var(--crit)]/50 bg-[var(--crit)]/10 p-3.5 text-xs text-[var(--ink)] flex items-start gap-2.5"
+      >
+        <ShieldAlert className="w-4 h-4 text-[var(--crit)] shrink-0 mt-0.5" />
+        <div>
+          <div className="font-medium text-[var(--crit)]">Upload rejected</div>
+          <p className="text-[var(--ink-2)] mt-0.5">{error}</p>
+        </div>
+      </div>
+    )
+  }
+  if (!result) return null
+
+  const warnings = result.warnings ?? []
+  const doubts = result.doubts ?? []
+  const flaggedDetectors = (result.detectors ?? []).filter((d) => d.flagged)
+  const comparisons = result.comparisons ?? []
+  const hasIssues =
+    result.verified === false ||
+    warnings.length > 0 ||
+    doubts.length > 0 ||
+    flaggedDetectors.length > 0
+
+  if (!hasIssues) {
+    return (
+      <div className="rounded-xl border border-[var(--low)]/40 bg-[var(--low)]/10 px-3.5 py-2.5 text-xs text-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[var(--low)] font-medium">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          {okLabel}
+        </span>
+        {comparisons.length > 0 && (
+          <span className="font-mono text-[11px] text-[var(--ink-2)]">
+            {comparisons
+              .map(
+                (c) =>
+                  `${c.modality}: ${c.similarity != null ? `${Math.round(c.similarity * 100)}%` : c.band} (${c.band})`,
+              )
+              .join(' · ')}
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-[var(--high)]/55 bg-[var(--high)]/10 p-3.5 text-xs text-[var(--ink)] flex flex-col gap-2"
+    >
+      <div className="flex items-center gap-2 font-medium text-[var(--high)]">
+        <AlertTriangle className="w-4 h-4 shrink-0" />
+        <span>Checks flagged issues with this upload — please review and retry if needed</span>
+      </div>
+      {warnings.length > 0 && (
+        <ul className="list-disc pl-5 flex flex-col gap-1 text-[var(--ink-2)]">
+          {warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      )}
+      {doubts.map((d) => (
+        <div key={d.id} className="font-mono text-[11px] text-[var(--med)]">
+          Flagged ({d.type}): {d.reason}
+        </div>
+      ))}
+      {comparisons.length > 0 && (
+        <div className="font-mono text-[11px] text-[var(--ink-3)]">
+          Biometric checks:{' '}
+          {comparisons
+            .map(
+              (c) =>
+                `${c.modality} ${c.similarity != null ? `${Math.round(c.similarity * 100)}%` : ''} (${c.band})`,
+            )
+            .join(' · ')}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function ProofRoomPage() {
@@ -79,17 +184,30 @@ export function ProofRoomPage() {
   const [manualBand, setManualBand] = useState(false)
   const [manualTop, setManualTop] = useState(0.68)
   const [manualLast4, setManualLast4] = useState('')
-  const [idSaved, setIdSaved] = useState(false)
+  const [idConfirmData, setIdConfirmData] = useState<{
+    saved: boolean
+    face_detected?: boolean
+    doc_recognized?: boolean
+    warnings?: string[]
+    doubts?: Array<{ id: string; type: string; reason: string }>
+  } | null>(null)
 
-  // Proof steps state
-  const [selfieSaved, setSelfieSaved] = useState(false)
-  const [presenceSaved, setPresenceSaved] = useState(false)
-  const [screeningSaved, setScreeningSaved] = useState(false)
+  // Verification results & errors per upload slot
+  const [slotResults, setSlotResults] = useState<Partial<Record<UploadSlot, ProofRoomUploadResponse>>>(
+    {},
+  )
+  const [slotErrors, setSlotErrors] = useState<Partial<Record<UploadSlot, string | null>>>({})
   const [proofState, setProofState] = useState<ProofStateMap>({
     presence: 'open',
     identity: 'open',
     ability: 'open',
     handover: 'open',
+  })
+
+  const landingQuery = useQuery({
+    queryKey: ['passage-landing', token],
+    queryFn: () => fetchPassageLanding(token),
+    enabled: Boolean(token) && !isSample,
   })
 
   const phraseQuery = useQuery({
@@ -100,6 +218,19 @@ export function ProofRoomPage() {
     },
     enabled: Boolean(token),
   })
+
+  const recipeBlocks = useMemo(
+    () => (landingQuery.data?.recipe?.steps ?? []).flatMap((st) => st.blocks ?? []),
+    [landingQuery.data],
+  )
+  const hasHeadTurnRequirement = useMemo(
+    () =>
+      recipeBlocks.length === 0 ||
+      recipeBlocks.some(
+        (b) => b.type === 'presence_headturn' || b.type === 'presence_phrase',
+      ),
+    [recipeBlocks],
+  )
 
   const manualBoxes = useMemo(() => {
     if (!manualBand) return undefined
@@ -141,6 +272,9 @@ export function ProofRoomPage() {
           last4: opts.last4 || '7164',
           mask_method: opts.boxes ? 'manual' : 'ocr_verhoeff',
           mask_verified: true,
+          doc_recognized: true,
+          face_detected: true,
+          warnings: [],
           boxes_norm: opts.boxes ?? [[0.18, 0.7, 0.54, 0.84]],
           detectors: [],
         } satisfies IdMaskPreviewResponse
@@ -170,6 +304,10 @@ export function ProofRoomPage() {
           evidence_id: 'ev-sample-id',
           last4: manualLast4 || preview.last4,
           mask_verified: true,
+          doc_recognized: true,
+          face_detected: true,
+          warnings: [],
+          doubts: [],
           proof_state: { ...proofState, identity: 'proven' as const },
         }
       }
@@ -181,38 +319,75 @@ export function ProofRoomPage() {
       })
     },
     onSuccess: (res) => {
-      setIdSaved(true)
+      setIdConfirmData(res)
       setRawB64('')
       setProofState(res.proof_state)
     },
   })
 
   const stepUploadMut = useMutation({
-    mutationFn: async (args: { stepName: 'selfie' | 'presence' | 'screening'; file: File }) => {
+    mutationFn: async (args: { slot: UploadSlot; file: File }) => {
+      setSlotErrors((prev) => ({ ...prev, [args.slot]: null }))
       if (isSample) {
         const next = { ...proofState }
-        if (args.stepName === 'selfie') next.identity = 'proven'
-        if (args.stepName === 'presence') next.presence = 'proven'
-        if (args.stepName === 'screening') next.ability = 'proven'
-        return { complete: true, proof_state: next }
+        if (args.slot === 'selfie') next.identity = 'proven'
+        if (args.slot === 'phrase' || args.slot === 'headturn') next.presence = 'proven'
+        if (args.slot === 'screening') next.ability = 'proven'
+        return { complete: true, verified: true, warnings: [], proof_state: next }
       }
-      const kindMap = {
-        selfie: 'selfie',
-        presence: 'presence_phrase',
-        screening: 'screening',
-      } as const
-      return uploadChunked(token, args.stepName, args.file, {
-        kind: kindMap[args.stepName],
-        phrase: args.stepName === 'presence' ? (phraseQuery.data?.phrase ?? '') : '',
+      const cfgMap: Record<
+        UploadSlot,
+        { stepName: 'selfie' | 'presence' | 'screening'; kind: string; label: string; phrase: string }
+      > = {
+        selfie: { stepName: 'selfie', kind: 'selfie', label: 'Live Selfie', phrase: '' },
+        phrase: {
+          stepName: 'presence',
+          kind: 'presence_phrase',
+          label: 'Spoken Phrase Recording',
+          phrase: phraseQuery.data?.phrase ?? '',
+        },
+        headturn: {
+          stepName: 'presence',
+          kind: 'presence_headturn',
+          label: 'Head-Turn Video Check',
+          phrase: '',
+        },
+        screening: {
+          stepName: 'screening',
+          kind: 'screening',
+          label: 'Screening Answer',
+          phrase: '',
+        },
+      }
+      const cfg = cfgMap[args.slot]
+      return uploadChunked(token, cfg.stepName, args.file, {
+        kind: cfg.kind,
+        label: cfg.label,
+        phrase: cfg.phrase,
       })
     },
     onSuccess: (res, vars) => {
       if (res.proof_state) setProofState(res.proof_state)
-      if (vars.stepName === 'selfie') setSelfieSaved(true)
-      if (vars.stepName === 'presence') setPresenceSaved(true)
-      if (vars.stepName === 'screening') setScreeningSaved(true)
+      setSlotResults((prev) => ({ ...prev, [vars.slot]: res }))
+      setSlotErrors((prev) => ({ ...prev, [vars.slot]: null }))
+    },
+    onError: (err, vars) => {
+      const msg = err instanceof Error ? err.message : 'Upload verification failed.'
+      setSlotErrors((prev) => ({ ...prev, [vars.slot]: msg }))
     },
   })
+
+  const previewWarnings = useMemo(() => {
+    if (!preview) return []
+    const list = [...(preview.warnings ?? [])]
+    if (preview.doc_recognized === false && list.length === 0) {
+      list.push(`This image does not appear to be a valid ${docType.toUpperCase()} card.`)
+    }
+    if (preview.face_detected === false && list.length === 0) {
+      list.push('No face portrait detected on this ID image.')
+    }
+    return list
+  }, [preview, docType])
 
   return (
     <div className="flex flex-col gap-6">
@@ -225,6 +400,24 @@ export function ProofRoomPage() {
         </div>
         <FourPearlRow proofState={proofState} />
       </div>
+
+      {recipeBlocks.length > 0 && (
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] px-4 py-3 text-xs text-[var(--ink-2)] flex flex-wrap items-center gap-2">
+          <span className="font-mono uppercase tracking-wider text-[var(--ink-3)]">
+            Required for {landingQuery.data?.case.role_title}:
+          </span>
+          {recipeBlocks
+            .filter((b) => b.type !== 'live_interview' && b.type !== 'day_one_check')
+            .map((b) => (
+              <span
+                key={b.id}
+                className="px-2.5 py-0.5 rounded-full border border-[var(--line-2)] bg-[var(--panel-2)] text-[var(--ink)]"
+              >
+                {b.label}
+              </span>
+            ))}
+        </div>
+      )}
 
       {/* Stepper */}
       <nav aria-label="Proof Room steps" className="flex flex-wrap gap-2">
@@ -325,7 +518,7 @@ export function ProofRoomPage() {
                   onClick={() => {
                     setDocType(t)
                     setPreview(null)
-                    setIdSaved(false)
+                    setIdConfirmData(null)
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase border ${
                     docType === t
@@ -351,7 +544,7 @@ export function ProofRoomPage() {
                     if (!f) return
                     const b64 = await fileToBase64(f)
                     setRawB64(b64)
-                    setIdSaved(false)
+                    setIdConfirmData(null)
                     maskMut.mutate({ b64, boxes: manualBoxes, last4: manualLast4 })
                   }}
                 />
@@ -408,7 +601,12 @@ export function ProofRoomPage() {
             )}
 
             {maskMut.isError && (
-              <p className="text-xs text-[var(--high)]">{maskMut.error.message}</p>
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--crit)]/50 bg-[var(--crit)]/10 p-3 text-xs text-[var(--crit)]"
+              >
+                {maskMut.error.message}
+              </div>
             )}
 
             {preview && (
@@ -421,14 +619,35 @@ export function ProofRoomPage() {
                 <div className="flex flex-col justify-between gap-3">
                   <div className="flex flex-col gap-2 text-xs">
                     <div className="flex items-center gap-2 font-mono">
-                      <ShieldCheck className="w-4 h-4 text-[var(--low)]" />
+                      {preview.mask_verified && previewWarnings.length === 0 ? (
+                        <ShieldCheck className="w-4 h-4 text-[var(--low)] shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 text-[var(--high)] shrink-0" />
+                      )}
                       <span>
                         Mask check:{' '}
                         {preview.mask_verified
-                          ? 'Verified clear of readable 12-digit numbers & QR'
-                          : 'Please add manual ink bar over remaining digits'}
+                          ? 'Verified clear of readable sensitive numbers & QR'
+                          : 'ID numbers/QR could not be automatically verified — use manual bar or upload a clearer ID card photo'}
                       </span>
                     </div>
+
+                    {previewWarnings.length > 0 && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-[var(--high)]/50 bg-[var(--high)]/10 p-2.5 text-xs text-[var(--ink)]"
+                      >
+                        <div className="font-medium text-[var(--high)] mb-1">
+                          ID validation warnings
+                        </div>
+                        <ul className="list-disc pl-4 flex flex-col gap-0.5 text-[var(--ink-2)]">
+                          {previewWarnings.map((w, i) => (
+                            <li key={i}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
                     <label className="flex flex-col gap-1 font-mono text-[var(--ink-3)]">
                       LAST 4 DIGITS / CHARS SAVED
                       <input
@@ -442,56 +661,78 @@ export function ProofRoomPage() {
                   </div>
 
                   {confirmIdMut.isError && (
-                    <p className="text-xs text-[var(--high)]">{confirmIdMut.error.message}</p>
+                    <p className="text-xs text-[var(--crit)]">{confirmIdMut.error.message}</p>
                   )}
 
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      disabled={confirmIdMut.isPending || (!preview.mask_verified && !manualBand)}
-                      onClick={() => confirmIdMut.mutate()}
-                      className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
-                    >
-                      {confirmIdMut.isPending ? 'Saving masked copy…' : 'Confirm Masked ID'}
-                    </button>
-                    {idSaved && (
-                      <span className="inline-flex items-center gap-1 text-xs text-[var(--low)]">
-                        <CheckCircle2 className="w-4 h-4" /> Masked anchor stored
-                      </span>
-                    )}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={confirmIdMut.isPending || (!preview.mask_verified && !manualBand)}
+                        onClick={() => confirmIdMut.mutate()}
+                        className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+                      >
+                        {confirmIdMut.isPending ? 'Saving masked copy…' : 'Confirm Masked ID'}
+                      </button>
+                      {idConfirmData?.saved &&
+                        !(idConfirmData.warnings?.length || idConfirmData.doubts?.length) && (
+                          <span className="inline-flex items-center gap-1 text-xs text-[var(--low)]">
+                            <CheckCircle2 className="w-4 h-4" /> Masked anchor verified & stored
+                          </span>
+                        )}
+                    </div>
+
+                    {idConfirmData &&
+                      ((idConfirmData.warnings?.length ?? 0) > 0 ||
+                        (idConfirmData.doubts?.length ?? 0) > 0) && (
+                        <div
+                          role="alert"
+                          className="rounded-lg border border-[var(--high)]/50 bg-[var(--high)]/10 p-2.5 text-xs text-[var(--ink-2)]"
+                        >
+                          <div className="font-medium text-[var(--high)] mb-1">
+                            Saved with warnings (flagged for review)
+                          </div>
+                          <ul className="list-disc pl-4 flex flex-col gap-0.5">
+                            {(idConfirmData.warnings ?? []).map((w, idx) => (
+                              <li key={idx}>{w}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                   </div>
                 </div>
               </div>
             )}
 
             {/* Live Selfie upload */}
-            <div className="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h3 className="text-sm font-medium text-[var(--ink)]">Live Selfie</h3>
-                <p className="text-xs text-[var(--ink-3)]">
-                  Compare against your masked ID anchor in good lighting.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer">
+            <div className="pt-4 border-t border-[var(--line)] flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-medium text-[var(--ink)]">Live Selfie</h3>
+                  <p className="text-xs text-[var(--ink-3)]">
+                    Front-facing photo or short video compared against your masked ID anchor.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer hover:border-[var(--accent)]">
                   <Upload className="w-4 h-4" />
-                  <span>{stepUploadMut.isPending ? 'Uploading…' : 'Upload Selfie'}</span>
+                  <span>{stepUploadMut.isPending ? 'Checking Selfie…' : 'Upload Selfie (Image/Video)'}</span>
                   <input
                     type="file"
-                    accept="image/*,video/*"
+                    accept="image/png,image/jpeg,image/webp,video/*"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0]
-                      if (f) stepUploadMut.mutate({ stepName: 'selfie', file: f })
+                      if (f) stepUploadMut.mutate({ slot: 'selfie', file: f })
+                      e.currentTarget.value = ''
                     }}
                   />
                 </label>
-                {selfieSaved && (
-                  <span className="inline-flex items-center gap-1 text-xs text-[var(--low)]">
-                    <CheckCircle2 className="w-4 h-4" /> Selfie saved
-                  </span>
-                )}
               </div>
+              <VerificationOutcomeBanner
+                error={slotErrors.selfie}
+                result={slotResults.selfie}
+                okLabel="Selfie face verified & saved"
+              />
             </div>
 
             <div className="flex justify-end">
@@ -511,38 +752,92 @@ export function ProofRoomPage() {
       {step === 'presence' && (
         <Panel
           title="Presence"
-          note="A fresh unguessable phrase confirms a live human at the mic & camera"
+          note="Verifies a live human speaking an unguessable phrase and/or natural head movement"
         >
-          <div className="flex flex-col gap-5">
-            <div className="rounded-xl border border-[var(--seam)]/40 bg-[var(--seam)]/10 p-5 text-center">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-[var(--ink-3)] mb-2">
-                Say aloud while gently turning head left then right
-              </p>
-              <p className="font-display text-2xl text-[var(--ink)]">
-                “{phraseQuery.data?.phrase ?? 'Loading phrase…'}”
-              </p>
+          <div className="flex flex-col gap-6">
+            {/* 3A: Spoken Phrase */}
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] p-4 flex flex-col gap-4">
+              <div className="rounded-xl border border-[var(--seam)]/40 bg-[var(--seam)]/10 p-4 text-center">
+                <p className="font-mono text-[11px] uppercase tracking-widest text-[var(--ink-3)] mb-2">
+                  Read this phrase aloud clearly
+                </p>
+                <p className="font-display text-2xl text-[var(--ink)]">
+                  “{phraseQuery.data?.phrase ?? 'Loading phrase…'}”
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-[var(--ink)]">
+                    Spoken Phrase Recording
+                  </div>
+                  <p className="text-xs text-[var(--ink-3)]">
+                    Upload audio or video reading the exact sentence shown above.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs cursor-pointer hover:border-[var(--accent)]">
+                  <Upload className="w-4 h-4" />
+                  <span>
+                    {stepUploadMut.isPending ? 'Analyzing Speech…' : 'Upload Phrase Audio/Video'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="audio/*,video/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) stepUploadMut.mutate({ slot: 'phrase', file: f })
+                      e.currentTarget.value = ''
+                    }}
+                  />
+                </label>
+              </div>
+
+              <VerificationOutcomeBanner
+                error={slotErrors.phrase}
+                result={slotResults.phrase}
+                okLabel="Spoken phrase & voice verified"
+              />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer">
-                <Upload className="w-4 h-4" />
-                <span>Upload Presence Clip (Video or Audio)</span>
-                <input
-                  type="file"
-                  accept="video/*,audio/*,image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) stepUploadMut.mutate({ stepName: 'presence', file: f })
-                  }}
+            {/* 3B: Head-Turn Check */}
+            {hasHeadTurnRequirement && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] p-4 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-[var(--ink)]">
+                      Live Head-Turn Video Check
+                    </div>
+                    <p className="text-xs text-[var(--ink-3)]">
+                      Upload a 3–10 second video looking forward, then gently turning head left and
+                      right.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs cursor-pointer hover:border-[var(--accent)]">
+                    <Upload className="w-4 h-4" />
+                    <span>
+                      {stepUploadMut.isPending ? 'Checking Video…' : 'Upload Head-Turn Video'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) stepUploadMut.mutate({ slot: 'headturn', file: f })
+                        e.currentTarget.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <VerificationOutcomeBanner
+                  error={slotErrors.headturn}
+                  result={slotResults.headturn}
+                  okLabel="Head turn & face match verified"
                 />
-              </label>
-              {presenceSaved && (
-                <span className="inline-flex items-center gap-1 text-xs text-[var(--low)]">
-                  <CheckCircle2 className="w-4 h-4" /> Presence clip recorded
-                </span>
-              )}
-            </div>
+              </div>
+            )}
 
             <div className="flex justify-end">
               <button
@@ -569,25 +864,28 @@ export function ProofRoomPage() {
               measured the outcome.
             </p>
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer">
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer hover:border-[var(--accent)]">
                 <Upload className="w-4 h-4" />
-                <span>Upload Screening Recording or Sample</span>
+                <span>
+                  {stepUploadMut.isPending ? 'Verifying Recording…' : 'Upload Screening Video/Audio'}
+                </span>
                 <input
                   type="file"
-                  accept="video/*,audio/*,image/*"
+                  accept="video/*,audio/*"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0]
-                    if (f) stepUploadMut.mutate({ stepName: 'screening', file: f })
+                    if (f) stepUploadMut.mutate({ slot: 'screening', file: f })
+                    e.currentTarget.value = ''
                   }}
                 />
               </label>
-              {screeningSaved && (
-                <span className="inline-flex items-center gap-1 text-xs text-[var(--low)]">
-                  <CheckCircle2 className="w-4 h-4" /> Screening saved
-                </span>
-              )}
             </div>
+            <VerificationOutcomeBanner
+              error={slotErrors.screening}
+              result={slotResults.screening}
+              okLabel="Screening recording verified & saved"
+            />
             <div className="flex justify-end">
               <button
                 type="button"
@@ -603,7 +901,10 @@ export function ProofRoomPage() {
 
       {/* Step 5: Sealed */}
       {step === 'sealed' && (
-        <Panel title="Proof Room Sealed" note="Thank you — everything recorded is visible on your Path of Pearls">
+        <Panel
+          title="Proof Room Sealed"
+          note="Thank you — everything recorded is visible on your Path of Pearls"
+        >
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3 text-sm text-[var(--ink)]">
               <Sparkles className="w-5 h-5 text-[var(--seam)]" />

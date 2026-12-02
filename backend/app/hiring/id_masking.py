@@ -51,6 +51,8 @@ class PendingIdPreview:
     last4: str
     mask_method: str
     mask_verified: bool
+    doc_recognized: bool
+    validation_warnings: list[str]
     detector_flags: list[dict[str, Any]]
     created_ts: float
     boxes_norm: list[list[float]]
@@ -196,6 +198,10 @@ def mask_id_image_in_memory(
     last4 = (last4_override or "").strip()[-4:]
     paint_rects: list[tuple[int, int, int, int]] = []
     mask_method = "manual" if manual_boxes_norm else "auto"
+    full_text_upper = " ".join(t.upper() for _b, t in ocr_items)
+    full_text_lower = full_text_upper.lower()
+    validation_warnings: list[str] = []
+    doc_recognized = False
 
     if doc_type == "aadhaar":
         uid_rects, found_last4 = _extract_aadhaar_targets(ocr_items)
@@ -203,12 +209,39 @@ def mask_id_image_in_memory(
             last4 = found_last4
         paint_rects.extend(uid_rects)
         paint_rects.extend(qr_rects)
+        aadhaar_kw = any(
+            kw in full_text_lower
+            for kw in (
+                "aadhaar",
+                "uidai",
+                "unique identification",
+                "government",
+                "dob",
+                "year of birth",
+                "male",
+                "female",
+            )
+        )
+        doc_recognized = bool(uid_rects or qr_rects or aadhaar_kw)
+        if not doc_recognized:
+            validation_warnings.append(
+                "No Aadhaar number, QR code, or Aadhaar text detected — confirm you "
+                "uploaded a front photo of your Aadhaar card."
+            )
     else:
         # PAN: extract last4 only from PAN regex match (never store full PAN)
-        full_text = " ".join(t.upper() for _b, t in ocr_items)
-        pan_m = PAN_REGEX.search(full_text)
+        pan_m = PAN_REGEX.search(full_text_upper)
         if pan_m and not last4:
             last4 = pan_m.group(0)[-4:]
+        pan_kw = any(
+            kw in full_text_lower for kw in ("income tax", "permanent account", "govt. of india")
+        )
+        doc_recognized = bool(pan_m is not None or pan_kw)
+        if not doc_recognized:
+            validation_warnings.append(
+                "No valid PAN number (e.g. ABCDE1234F) or PAN card text detected — "
+                "confirm you uploaded a PAN card photo."
+            )
 
     if manual_boxes_norm:
         for bx in manual_boxes_norm:
@@ -241,6 +274,8 @@ def mask_id_image_in_memory(
         elif not paint_rects:
             # Never auto-verify if OCR couldn't find digits/bars on Aadhaar
             mask_verified = False
+    else:
+        mask_verified = bool(doc_recognized or (manual_boxes_norm and last4))
 
     ok, png_buf = cv2.imencode(".png", masked)
     if not ok:
@@ -269,6 +304,8 @@ def mask_id_image_in_memory(
         last4=last4,
         mask_method=mask_method,
         mask_verified=mask_verified,
+        doc_recognized=doc_recognized,
+        validation_warnings=validation_warnings,
         detector_flags=detector_flags or [],
         created_ts=time.time(),
         boxes_norm=boxes_norm,

@@ -16,6 +16,7 @@ from ulid import ULID
 
 from app.db.repository import utc_now_iso
 from app.detectors.audio_detection import score_audio_windows
+from app.detectors.faces import extract_primary_face
 from app.detectors.visual import score_visual
 from app.errors import AppError
 from app.forensics.transcription import transcribe_audio_file
@@ -128,6 +129,192 @@ async def get_presence_phrase(request: Request, token: str):
     return {"phrase": generate_presence_phrase()}
 
 
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".ogg", ".opus", ".aac", ".flac"}
+
+
+async def _check_cross_case_doppelganger(
+    *,
+    conn: Any,
+    case: dict[str, Any],
+    ev_id: str,
+    face_vec: Any,
+    face_q: str,
+    doppelganger_threshold: float,
+) -> tuple[dict[str, Any] | None, str | None]:
+    if face_vec is None or face_q != "good":
+        return None, None
+    import numpy as np
+
+    other_rows = await (
+        await conn.execute(
+            """
+            SELECT e.case_id, e.evidence_id, e.vector_blob, c.ref AS other_ref,
+                   c.candidate_name AS other_name
+            FROM case_embeddings e
+            JOIN cases c ON c.id = e.case_id
+            WHERE c.workspace_id = ? AND e.case_id != ?
+              AND e.modality = 'face' AND e.quality = 'good'
+              AND c.closed_at IS NULL
+            """,
+            (case["workspace_id"], case["id"]),
+        )
+    ).fetchall()
+
+    for orow in other_rows:
+        ovec = unpack_vector(orow["vector_blob"])
+        cos = float(np.dot(face_vec, ovec))
+        if cos >= doppelganger_threshold:
+            other_eid = orow["evidence_id"] or ""
+            ev_list = [eid for eid in (ev_id, other_eid) if eid]
+            reason = (
+                f"Face signal closely matches active case {orow['other_ref']} "
+                f"({round(cos * 100)}% similarity)."
+            )
+            did = await raise_doubt_dedup(
+                conn,
+                case_id=case["id"],
+                workspace_id=case["workspace_id"],
+                doubt_type="identity_shared",
+                raised_by="cross_case_matcher",
+                evidence_ids=ev_list,
+                reason=reason,
+            )
+            doubt_obj = (
+                {"id": did, "type": "identity_shared", "reason": reason}
+                if did
+                else None
+            )
+            warn = (
+                f"Face closely matches another candidate in this workspace "
+                f"({orow['other_ref']}, {round(cos * 100)}% similarity)."
+            )
+            return doubt_obj, warn
+    return None, None
+
+
+async def _compare_and_flag_modalities(
+    *,
+    conn: Any,
+    case: dict[str, Any],
+    ev_id: str,
+    label: str,
+    face_vec: Any,
+    face_q: str,
+    voice_vec: Any,
+    voice_q: str,
+    t_cfg: dict[str, Any],
+    now: str,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Compare new embeddings against best prior evidence (preferring good-quality anchors)."""
+    prev_rows = await (
+        await conn.execute(
+            """
+            SELECT e.evidence_id, e.modality, e.vector_blob, e.quality, ev.kind
+            FROM case_embeddings e
+            JOIN evidence ev ON ev.id = e.evidence_id
+            WHERE e.case_id = ? AND e.evidence_id != ?
+            ORDER BY CASE WHEN e.quality = 'good' THEN 0 ELSE 1 END,
+                     CASE WHEN ev.kind IN ('identity_anchor', 'selfie') THEN 0 ELSE 1 END,
+                     ev.created_at ASC
+            """,
+            (case["id"], ev_id),
+        )
+    ).fetchall()
+
+    comparisons_out: list[dict[str, Any]] = []
+    raised_doubts: list[dict[str, Any]] = []
+    warnings: list[str] = []
+
+    for mod, new_vec, new_q, m_th, mm_th in (
+        (
+            "face",
+            face_vec,
+            face_q,
+            float(t_cfg.get("face_match", 0.75)),
+            float(t_cfg.get("face_mismatch", 0.55)),
+        ),
+        (
+            "voice",
+            voice_vec,
+            voice_q,
+            float(t_cfg.get("voice_match", 0.70)),
+            float(t_cfg.get("voice_mismatch", 0.45)),
+        ),
+    ):
+        if new_vec is None:
+            continue
+        target = next((r for r in prev_rows if r["modality"] == mod), None)
+        if target is None:
+            continue
+        other_vec = unpack_vector(target["vector_blob"])
+        res = compare_modality_vectors(other_vec, new_vec, target["quality"], new_q, m_th, mm_th)
+        if res is None:
+            continue
+
+        await conn.execute(
+            """
+            INSERT INTO case_comparisons (
+                id, case_id, evidence_a_id, evidence_b_id, modality,
+                similarity, band, quality_note, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                str(ULID()),
+                case["id"],
+                target["evidence_id"],
+                ev_id,
+                mod,
+                res.similarity,
+                res.band,
+                res.quality_note or "",
+                now,
+            ),
+        )
+        comparisons_out.append(
+            {
+                "modality": mod,
+                "against_kind": target["kind"],
+                "similarity": res.similarity,
+                "band": res.band,
+                "quality_note": res.quality_note,
+            }
+        )
+        doubt_hit = evaluate_match_to_doubt(
+            modality=mod,
+            band=res.band,
+            similarity=res.similarity,
+            against_anchor=target["kind"] in ("identity_anchor", "selfie"),
+            step_label=label,
+        )
+        if doubt_hit is not None:
+            did = await raise_doubt_dedup(
+                conn,
+                case_id=case["id"],
+                workspace_id=case["workspace_id"],
+                doubt_type=doubt_hit[0],
+                raised_by=f"{mod}_matcher",
+                evidence_ids=[target["evidence_id"], ev_id],
+                reason=doubt_hit[1],
+            )
+            if did:
+                raised_doubts.append({"id": did, "type": doubt_hit[0], "reason": doubt_hit[1]})
+        if res.band == "mismatch":
+            sim_pct = f"{round((res.similarity or 0.0) * 100)}%"
+            warnings.append(
+                f"{mod.title()} mismatch detected ({sim_pct} similarity vs prior "
+                f"{target['kind'].replace('_', ' ')}) — flagged for review."
+            )
+        elif res.band == "review" and res.similarity is not None:
+            sim_pct = f"{round(res.similarity * 100)}%"
+            warnings.append(
+                f"{mod.title()} comparison needs review ({sim_pct} similarity; "
+                f"{res.quality_note or 'borderline match'})."
+            )
+
+    return comparisons_out, raised_doubts, warnings
+
+
 @router.post("/p/{token}/id/mask")
 async def mask_id_preview(request: Request, token: str, body: IdMaskJsonRequest):
     """Receive ID card image in memory ONLY (JSON/b64 never spools to disk), mask & verify."""
@@ -144,12 +331,12 @@ async def mask_id_preview(request: Request, token: str, body: IdMaskJsonRequest)
         )
 
     raw_bytes = _decode_b64_image(body.image_b64)
+    registry = request.app.state.registry
+    settings = request.app.state.settings
 
     # Check visual synthetic detector on original RAM image cleanly
     detector_flags: list[dict[str, Any]] = []
     try:
-        registry = request.app.state.registry
-        settings = request.app.state.settings
         with Image.open(io.BytesIO(raw_bytes)) as im:
             vis = await asyncio.to_thread(
                 score_visual, [im.convert("RGB")], registry, settings.synthetic_threshold
@@ -180,6 +367,27 @@ async def mask_id_preview(request: Request, token: str, body: IdMaskJsonRequest)
     # Explicitly wipe raw_bytes reference so only masked preview exists in RAM
     del raw_bytes
 
+    face_detected = False
+    try:
+        with Image.open(io.BytesIO(prv.masked_png_bytes)) as masked_im:
+            ext = await asyncio.to_thread(
+                extract_primary_face, masked_im.convert("RGB"), registry.face_landmarker
+            )
+            face_detected = bool(ext.face_found and ext.face_box and ext.face_box[2] >= 24)
+    except Exception:
+        face_detected = False
+
+    warnings = list(prv.validation_warnings)
+    if not face_detected:
+        warnings.append(
+            "No face portrait detected on this ID image — upload a clear front photo "
+            "of your ID showing your face."
+        )
+    flagged_dets = [d for d in prv.detector_flags if d.get("flagged")]
+    if flagged_dets:
+        names = ", ".join(d["id"] for d in flagged_dets)
+        warnings.append(f"Visual examiner flagged this ID image ({names}) for review.")
+
     return {
         "preview_id": prv.preview_id,
         "doc_type": prv.doc_type,
@@ -187,6 +395,9 @@ async def mask_id_preview(request: Request, token: str, body: IdMaskJsonRequest)
         "last4": prv.last4,
         "mask_method": prv.mask_method,
         "mask_verified": prv.mask_verified,
+        "doc_recognized": prv.doc_recognized,
+        "face_detected": face_detected,
+        "warnings": warnings,
         "boxes_norm": prv.boxes_norm,
         "detectors": prv.detector_flags,
     }
@@ -213,8 +424,10 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
 
     final_bytes = prv.masked_png_bytes
     final_verified = prv.mask_verified
+    final_recognized = prv.doc_recognized
     final_method = prv.mask_method
     final_last4 = (body.last4 or prv.last4)[-4:] if (body.last4 or prv.last4) else "----"
+    warnings = list(prv.validation_warnings)
 
     # Apply any manual adjustment boxes drawn by the candidate & re-verify in RAM
     if body.manual_boxes_norm:
@@ -231,7 +444,9 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
         consume_pending_preview(adjusted.preview_id, case["id"])
         final_bytes = adjusted.masked_png_bytes
         final_verified = adjusted.mask_verified
+        final_recognized = final_recognized or adjusted.doc_recognized
         final_method = "manual"
+        warnings = list(adjusted.validation_warnings)
 
     if prv.doc_type == "aadhaar" and not final_verified:
         raise AppError(
@@ -269,19 +484,18 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
         ),
     )
 
-    # Extract ID face embedding cleanly
+    # Extract ID face embedding with ID-friendly portrait thresholds
     with Image.open(io.BytesIO(final_bytes)) as im:
         rgb_im = im.convert("RGB")
         embedder = await asyncio.to_thread(registry.ensure_face_embedder)
-        q_cfg = settings.hiring_config.get("quality", {})
         face_res = await asyncio.to_thread(
             extract_face_embedding,
             [rgb_im],
             embedder,
             registry.device,
             registry.face_landmarker,
-            int(q_cfg.get("min_face_width_px", 80)),
-            float(q_cfg.get("min_blur_variance", 40.0)),
+            32,
+            15.0,
         )
 
     await conn.execute(
@@ -296,7 +510,13 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
             case["id"],
             f"Masked {prv.doc_type.upper()} (•••• {final_last4})",
             f"/api/cases/{case['id']}/media/id/masked_id.png",
-            json.dumps({"face": face_res.quality.status}),
+            json.dumps(
+                {
+                    "face": face_res.quality.status,
+                    "doc_recognized": final_recognized,
+                    "face_reason": face_res.quality.reason,
+                }
+            ),
             json.dumps(prv.detector_flags),
             now,
             case["candidate_email"],
@@ -304,6 +524,7 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
         ),
     )
 
+    raised_doubts: list[dict[str, Any]] = []
     if face_res.vector is not None:
         await conn.execute(
             """
@@ -322,6 +543,71 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
                 now,
             ),
         )
+        t_cfg = settings.hiring_config.get("thresholds", {})
+        _comps, r_doubts, c_warns = await _compare_and_flag_modalities(
+            conn=conn,
+            case=case,
+            ev_id=ev_id,
+            label=f"Masked {prv.doc_type.upper()}",
+            face_vec=face_res.vector,
+            face_q=face_res.quality.status,
+            voice_vec=None,
+            voice_q="unavailable",
+            t_cfg=t_cfg,
+            now=now,
+        )
+        raised_doubts.extend(r_doubts)
+        warnings.extend(c_warns)
+        d_obj, d_warn = await _check_cross_case_doppelganger(
+            conn=conn,
+            case=case,
+            ev_id=ev_id,
+            face_vec=face_res.vector,
+            face_q=face_res.quality.status,
+            doppelganger_threshold=float(t_cfg.get("doppelganger_match", 0.72)),
+        )
+        if d_obj:
+            raised_doubts.append(d_obj)
+        if d_warn:
+            warnings.append(d_warn)
+    else:
+        warnings.append(
+            f"No usable face portrait detected on ID card ({face_res.quality.reason or 'no_face'})"
+            " — selfie matching cannot rely on this ID image."
+        )
+
+    if not final_recognized:
+        reason = (
+            f"Confirmed {prv.doc_type.upper()} upload did not contain recognizable "
+            f"{prv.doc_type.upper()} fields and requires human review."
+        )
+        did = await raise_doubt_dedup(
+            conn,
+            case_id=case["id"],
+            workspace_id=case["workspace_id"],
+            doubt_type="identity_anchor_mismatch",
+            raised_by="id_doc_checker",
+            evidence_ids=[ev_id],
+            reason=reason,
+        )
+        if did:
+            raised_doubts.append({"id": did, "type": "identity_anchor_mismatch", "reason": reason})
+
+    if any(d.get("flagged") for d in prv.detector_flags):
+        flagged_names = ", ".join(d["id"] for d in prv.detector_flags if d.get("flagged"))
+        reason = f"ID document check flagged {flagged_names} for human review."
+        did = await raise_doubt_dedup(
+            conn,
+            case_id=case["id"],
+            workspace_id=case["workspace_id"],
+            doubt_type="presence_synthetic",
+            raised_by="synthetic_examiner",
+            evidence_ids=[ev_id],
+            reason=reason,
+        )
+        if did:
+            raised_doubts.append({"id": did, "type": "presence_synthetic", "reason": reason})
+        warnings.append(f"Visual examiner flagged this ID upload ({flagged_names}).")
 
     await studio_repo.write_audit(
         workspace_id=case["workspace_id"],
@@ -337,6 +623,10 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
         "evidence_id": ev_id,
         "last4": final_last4,
         "mask_verified": final_verified,
+        "doc_recognized": final_recognized,
+        "face_detected": face_res.vector is not None,
+        "warnings": warnings,
+        "doubts": raised_doubts,
         "proof_state": proof_state.model_dump(),
     }
 
@@ -359,15 +649,23 @@ async def process_case_media_evidence(
     """Run sensors, presence check, and anchor-first identity match on uploaded evidence."""
     ev_dir = file_path.parent
     ext = file_path.suffix.lower()
-    is_image = ext in (".png", ".jpg", ".jpeg", ".webp")
-    is_audio = ext in (".wav", ".mp3", ".m4a", ".ogg", ".opus")
+    is_image = ext in IMAGE_EXTS
+    is_audio = ext in AUDIO_EXTS
 
     images: list[Image.Image] = []
     wav_path: Path | None = None
 
     if is_image:
-        with Image.open(file_path) as im:
-            images.append(im.convert("RGB"))
+        try:
+            with Image.open(file_path) as im:
+                images.append(im.convert("RGB"))
+        except Exception as exc:
+            raise AppError(
+                code="invalid_image",
+                message="Uploaded image could not be decoded.",
+                hint="Upload a valid PNG, JPG, or WEBP photo.",
+                status_code=400,
+            ) from exc
     elif is_audio:
         try:
             wav_path = await asyncio.to_thread(
@@ -387,15 +685,23 @@ async def process_case_media_evidence(
     detectors: list[dict[str, Any]] = []
     quality: dict[str, Any] = {}
     turns: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    raised_doubts: list[dict[str, Any]] = []
     now = utc_now_iso()
 
     # Visual detector + Face embedding
     face_vec = None
     face_q = "unavailable"
+    face_reason: str | None = None
     if images:
         vis = await asyncio.to_thread(score_visual, images, registry, settings.synthetic_threshold)
         for d in vis.detectors:
             detectors.append({"id": d.id, "flagged": bool(d.flagged), "score": d.raw_score})
+            if d.flagged:
+                warnings.append(
+                    "Visual examiner flagged possible AI/synthetic media "
+                    f"({d.id}: {round((d.raw_score or 0) * 100)}%)."
+                )
         f_emb = await asyncio.to_thread(registry.ensure_face_embedder)
         f_res = await asyncio.to_thread(
             extract_face_embedding,
@@ -408,13 +714,32 @@ async def process_case_media_evidence(
         )
         face_vec = f_res.vector
         face_q = f_res.quality.status
+        face_reason = f_res.quality.reason
         quality["face"] = face_q
         quality["face_detail"] = f_res.quality.model_dump()
+        if face_vec is None:
+            if face_reason == "multiple_faces":
+                warnings.append("Multiple faces detected — only the candidate should appear.")
+            elif face_reason == "no_face":
+                warnings.append(
+                    "No face detected in this upload — upload a clear front-facing photo or video."
+                )
+            elif face_reason in ("too_small", "too_blurry", "off_angle"):
+                warnings.append(
+                    f"Face capture issue ({face_reason.replace('_', ' ')}) — "
+                    "try closer, clearer lighting."
+                )
 
     # Audio detector + Voice embedding + Transcript
     voice_vec = None
     voice_q = "unavailable"
     transcript_text = ""
+    base_min_speech = float(q_cfg.get("min_speech_seconds", 3.0))
+    step_min_speech = (
+        min(base_min_speech, 2.5)
+        if kind in ("presence_phrase", "presence")
+        else base_min_speech
+    )
     if wav_path is not None and wav_path.exists():
         if registry.audio_model is not None:
             labels = settings.audio_labels
@@ -428,42 +753,90 @@ async def process_case_media_evidence(
                 int(labels.get("fake_index", 1)),
             )
             if v_rep.status == "ok" and v_rep.score is not None:
+                v_flagged = bool(v_rep.score >= 0.75)
                 detectors.append(
                     {
                         "id": "voice_detector",
-                        "flagged": bool(v_rep.score >= 0.75),
+                        "flagged": v_flagged,
                         "score": v_rep.score,
                     }
                 )
+                if v_flagged:
+                    warnings.append(
+                        "Audio examiner flagged synthetic/cloned speech "
+                        f"({round(v_rep.score * 100)}%)."
+                    )
         v_emb = await asyncio.to_thread(registry.ensure_voice_embedder)
         v_res = await asyncio.to_thread(
             extract_voice_embedding,
             wav_path,
             v_emb,
-            float(q_cfg.get("min_speech_seconds", 10.0)),
+            step_min_speech,
         )
         voice_vec = v_res.candidate_vector
         voice_q = v_res.quality.status
         quality["voice"] = voice_q
         quality["candidate_speech_s"] = v_res.quality.candidate_speech_s
         turns = [t.model_dump() for t in v_res.turns]
+        if voice_vec is None:
+            warnings.append("No clear speech detected in the audio track.")
+        elif voice_q == "low_quality":
+            warnings.append(
+                f"Short speech sample ({v_res.quality.candidate_speech_s:.1f}s) — "
+                "speak a bit longer for stronger voice matching."
+            )
         if expected_phrase:
             tr = await asyncio.to_thread(transcribe_audio_file, wav_path, registry, settings)
             transcript_text = " ".join(s.text for s in (tr.segments or []))
+    elif kind in ("presence_phrase", "presence"):
+        warnings.append("No readable audio track found in your presence recording.")
+
+    if kind in ("screening", "screening_question", "work_sample") and is_image:
+        warnings.append(
+            "Image uploaded for screening — upload a video or audio walkthrough "
+            "so your voice and explanation can be verified."
+        )
 
     # Presence check if step == presence
     presence_ok = True
     if kind in ("presence_phrase", "presence_headturn", "presence"):
-        if expected_phrase and transcript_text:
-            phrase_ok, recall = check_spoken_phrase(expected_phrase, transcript_text)
-            quality["phrase_recall"] = recall
-            if not phrase_ok:
-                presence_ok = False
-        if len(images) >= 2 and registry.face_landmarker is not None:
-            yaw_ok, yaw_delta = check_head_turn_yaw(images, registry.face_landmarker)
-            quality["yaw_delta"] = yaw_delta
-            if not yaw_ok:
-                presence_ok = False
+        phrase_ok = True
+        yaw_ok = True
+        if kind in ("presence_phrase", "presence") and expected_phrase:
+            if not transcript_text:
+                quality["phrase_recall"] = 0.0
+                quality["transcript"] = ""
+                phrase_ok = False
+                warnings.append(
+                    f'Could not recognize the spoken phrase ("{expected_phrase}"). '
+                    "Speak clearly without background noise."
+                )
+            else:
+                phrase_ok, recall = check_spoken_phrase(expected_phrase, transcript_text)
+                quality["phrase_recall"] = recall
+                quality["transcript"] = transcript_text
+                if not phrase_ok:
+                    warnings.append(
+                        f'Spoken words ("{transcript_text}") did not match required '
+                        f'phrase ("{expected_phrase}").'
+                    )
+        if kind == "presence_headturn" or (kind in ("presence_phrase", "presence") and images):
+            if len(images) < 2:
+                quality["yaw_delta"] = 0.0
+                yaw_ok = False
+                warnings.append(
+                    "Video too short for head-turn verification — record 3–10s "
+                    "turning your head gently left then right."
+                )
+            elif registry.face_landmarker is not None:
+                yaw_ok, yaw_delta = check_head_turn_yaw(images, registry.face_landmarker)
+                quality["yaw_delta"] = yaw_delta
+                if not yaw_ok:
+                    warnings.append(
+                        f"Head turn not detected (yaw movement {yaw_delta:.2f} < 0.10) "
+                        "or face missing across video frames."
+                    )
+        presence_ok = phrase_ok and yaw_ok
 
     rel_media = f"/api/cases/{case['id']}/media/{ev_id}/{file_path.name}"
     await conn.execute(
@@ -511,148 +884,79 @@ async def process_case_media_evidence(
                 ),
             )
 
-    # Anchor-first matching (§8.9): match against prior evidence (anchor prioritized)
-    prev_rows = await (
-        await conn.execute(
-            """
-            SELECT e.evidence_id, e.modality, e.vector_blob, e.quality, ev.kind
-            FROM case_embeddings e
-            JOIN evidence ev ON ev.id = e.evidence_id
-            WHERE e.case_id = ? AND e.evidence_id != ?
-            ORDER BY CASE WHEN ev.kind IN ('identity_anchor', 'selfie') THEN 0 ELSE 1 END,
-                     ev.created_at ASC
-            """,
-            (case["id"], ev_id),
-        )
-    ).fetchall()
-
-    for mod, new_vec, new_q, m_th, mm_th in (
-        (
-            "face",
-            face_vec,
-            face_q,
-            float(t_cfg.get("face_match", 0.75)),
-            float(t_cfg.get("face_mismatch", 0.55)),
-        ),
-        (
-            "voice",
-            voice_vec,
-            voice_q,
-            float(t_cfg.get("voice_match", 0.70)),
-            float(t_cfg.get("voice_mismatch", 0.45)),
-        ),
-    ):
-        if new_vec is None:
-            continue
-        target = next((r for r in prev_rows if r["modality"] == mod), None)
-        if target is None:
-            continue
-        other_vec = unpack_vector(target["vector_blob"])
-        res = compare_modality_vectors(other_vec, new_vec, target["quality"], new_q, m_th, mm_th)
-        if res is not None:
-            await conn.execute(
-                """
-                INSERT INTO case_comparisons (
-                    id, case_id, evidence_a_id, evidence_b_id, modality,
-                    similarity, band, quality_note, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    str(ULID()),
-                    case["id"],
-                    target["evidence_id"],
-                    ev_id,
-                    mod,
-                    res.similarity,
-                    res.band,
-                    res.quality_note or "",
-                    now,
-                ),
-            )
-            doubt_hit = evaluate_match_to_doubt(
-                modality=mod,
-                band=res.band,
-                similarity=res.similarity,
-                against_anchor=target["kind"] in ("identity_anchor", "selfie"),
-                step_label=label,
-            )
-            if doubt_hit is not None:
-                await raise_doubt_dedup(
-                    conn,
-                    case_id=case["id"],
-                    workspace_id=case["workspace_id"],
-                    doubt_type=doubt_hit[0],
-                    raised_by=f"{mod}_matcher",
-                    evidence_ids=[target["evidence_id"], ev_id],
-                    reason=doubt_hit[1],
-                )
+    comparisons_out, comp_doubts, comp_warns = await _compare_and_flag_modalities(
+        conn=conn,
+        case=case,
+        ev_id=ev_id,
+        label=label,
+        face_vec=face_vec,
+        face_q=face_q,
+        voice_vec=voice_vec,
+        voice_q=voice_q,
+        t_cfg=t_cfg,
+        now=now,
+    )
+    raised_doubts.extend(comp_doubts)
+    warnings.extend(comp_warns)
 
     # Cross-case doppelganger check within the same workspace (§8.9)
-    if face_vec is not None and face_q == "good":
-        other_rows = await (
-            await conn.execute(
-                """
-                SELECT e.case_id, e.evidence_id, e.vector_blob, c.ref AS other_ref,
-                       c.candidate_name AS other_name
-                FROM case_embeddings e
-                JOIN cases c ON c.id = e.case_id
-                WHERE c.workspace_id = ? AND e.case_id != ?
-                  AND e.modality = 'face' AND e.quality = 'good'
-                  AND c.closed_at IS NULL
-                """,
-                (case["workspace_id"], case["id"]),
-            )
-        ).fetchall()
-        import numpy as np
-
-        for orow in other_rows:
-            ovec = unpack_vector(orow["vector_blob"])
-            cos = float(np.dot(face_vec, ovec))
-            if cos >= float(t_cfg.get("doppelganger_match", 0.72)):
-                other_eid = orow["evidence_id"] or ""
-                ev_list = [eid for eid in (ev_id, other_eid) if eid]
-                await raise_doubt_dedup(
-                    conn,
-                    case_id=case["id"],
-                    workspace_id=case["workspace_id"],
-                    doubt_type="identity_shared",
-                    raised_by="cross_case_matcher",
-                    evidence_ids=ev_list,
-                    reason=(
-                        f"Face signal closely matches active case {orow['other_ref']} "
-                        f"({round(cos * 100)}% similarity)."
-                    ),
-                )
-                break
+    d_obj, d_warn = await _check_cross_case_doppelganger(
+        conn=conn,
+        case=case,
+        ev_id=ev_id,
+        face_vec=face_vec,
+        face_q=face_q,
+        doppelganger_threshold=float(t_cfg.get("doppelganger_match", 0.72)),
+    )
+    if d_obj:
+        raised_doubts.append(d_obj)
+    if d_warn:
+        warnings.append(d_warn)
 
     if any(d.get("flagged") for d in detectors):
         flagged_names = ", ".join(d["id"] for d in detectors if d.get("flagged"))
-        await raise_doubt_dedup(
+        reason = f"Detector check in '{label}' flagged {flagged_names} for human review."
+        did = await raise_doubt_dedup(
             conn,
             case_id=case["id"],
             workspace_id=case["workspace_id"],
             doubt_type="presence_synthetic",
             raised_by="synthetic_examiner",
             evidence_ids=[ev_id],
-            reason=f"Detector check in '{label}' flagged {flagged_names} for human review.",
+            reason=reason,
         )
+        if did:
+            raised_doubts.append({"id": did, "type": "presence_synthetic", "reason": reason})
 
     if not presence_ok:
-        await raise_doubt_dedup(
+        reason = f"Presence phrase or head turn in '{label}' could not be verified."
+        did = await raise_doubt_dedup(
             conn,
             case_id=case["id"],
             workspace_id=case["workspace_id"],
             doubt_type="presence_failed",
             raised_by="presence_checker",
             evidence_ids=[ev_id],
-            reason=f"Presence phrase or head turn in '{label}' could not be verified.",
+            reason=reason,
         )
+        if did:
+            raised_doubts.append({"id": did, "type": "presence_failed", "reason": reason})
 
     proof_state = await recompute_case_proof_states(conn, case["id"])
+    verified = (
+        not warnings
+        and not raised_doubts
+        and not any(d.get("flagged") for d in detectors)
+        and presence_ok
+    )
     return {
         "evidence_id": ev_id,
         "quality": quality,
         "detectors": detectors,
+        "comparisons": comparisons_out,
+        "doubts": raised_doubts,
+        "warnings": warnings,
+        "verified": verified,
         "proof_state": proof_state.model_dump(),
     }
 
@@ -677,6 +981,42 @@ async def upload_proof_room_step(
     settings = request.app.state.settings
     registry = request.app.state.registry
     await _require_passage_consent(conn, case["id"])
+
+    orig_name = Path(file.filename or f"{step}.webm").name
+    ext = Path(orig_name).suffix.lower()
+
+    if chunk_index == 0:
+        if (step == "selfie" or kind == "selfie") and ext in AUDIO_EXTS:
+            raise AppError(
+                code="wrong_media_type",
+                message=(
+                    "Selfie requires a photo or video of your face — "
+                    "audio files are not accepted."
+                ),
+                hint="Upload a PNG/JPG/WEBP photo or short video.",
+                status_code=400,
+            )
+        if step == "presence" or kind in ("presence_phrase", "presence_headturn", "presence"):
+            if ext in IMAGE_EXTS:
+                raise AppError(
+                    code="wrong_media_type",
+                    message=(
+                        "Presence verification requires a video or audio recording — "
+                        "a static image cannot prove live presence."
+                    ),
+                    hint="Upload a video or audio clip instead of a photo.",
+                    status_code=400,
+                )
+            if kind == "presence_headturn" and ext in AUDIO_EXTS:
+                raise AppError(
+                    code="wrong_media_type",
+                    message=(
+                        "Head-turn check requires a video showing you turning your head "
+                        "left then right — audio-only cannot verify head movement."
+                    ),
+                    hint="Upload a short MP4 or WebM video.",
+                    status_code=400,
+                )
 
     raw = await file.read()
     if not raw:
@@ -710,7 +1050,6 @@ async def upload_proof_room_step(
     ev_id = f"ev-{str(ULID()).lower()}"
     ev_dir = settings.studio_dir / "cases" / case["id"] / "evidence" / ev_id
     ev_dir.mkdir(parents=True, exist_ok=True)
-    orig_name = Path(file.filename or f"{step}.webm").name
     file_path = ev_dir / orig_name
     file_path.write_bytes(data)
 
@@ -751,7 +1090,7 @@ async def upload_proof_room_step(
         actor=case["candidate_email"],
         action="proof_room_step_completed",
         target=ev_id,
-        detail={"step": step, "kind": kind},
+        detail={"step": step, "kind": kind, "verified": res["verified"]},
     )
     return {"complete": True, **res}
 
@@ -763,8 +1102,8 @@ async def get_passage_journey(request: Request, token: str):
 
     ev_rows = await (
         await conn.execute(
-            "SELECT id, kind, label, proof, step, created_at FROM evidence "
-            "WHERE case_id = ? ORDER BY created_at ASC",
+            "SELECT id, kind, label, proof, step, quality_json, detectors_json, created_at "
+            "FROM evidence WHERE case_id = ? ORDER BY created_at ASC",
             (case["id"],),
         )
     ).fetchall()
@@ -783,6 +1122,28 @@ async def get_passage_journey(request: Request, token: str):
         }
         for d in db_rows
     ]
+    evidence_out = []
+    for r in ev_rows:
+        q = json.loads(r["quality_json"] or "{}")
+        dets = json.loads(r["detectors_json"] or "[]")
+        flagged = any(d.get("flagged") for d in dets)
+        needs_retry = bool(
+            flagged
+            or (r["kind"] == "selfie" and q.get("face") == "unavailable")
+            or (r["kind"] in ("presence_phrase", "presence") and q.get("phrase_recall") == 0.0)
+        )
+        evidence_out.append(
+            {
+                "id": r["id"],
+                "kind": r["kind"],
+                "label": r["label"],
+                "proof": r["proof"],
+                "step": r["step"],
+                "flagged": flagged,
+                "needs_retry": needs_retry,
+                "created_at": r["created_at"],
+            }
+        )
     return {
         "case": {
             "id": case["id"],
@@ -794,7 +1155,7 @@ async def get_passage_journey(request: Request, token: str):
             "delete_after": case["delete_after"],
         },
         "recipe": json.loads(case["recipe_json"] or "{}"),
-        "evidence": [dict(r) for r in ev_rows],
+        "evidence": evidence_out,
         "doubts": friendly_doubts,
     }
 
@@ -840,6 +1201,21 @@ async def get_studio_case(
     consent_row = await (
         await conn.execute("SELECT * FROM case_consents WHERE case_id = ?", (case_id,))
     ).fetchone()
+    comp_rows = await (
+        await conn.execute(
+            """
+            SELECT cc.id, cc.evidence_a_id, cc.evidence_b_id, cc.modality,
+                   cc.similarity, cc.band, cc.quality_note, cc.created_at,
+                   ea.label AS label_a, eb.label AS label_b
+            FROM case_comparisons cc
+            LEFT JOIN evidence ea ON ea.id = cc.evidence_a_id
+            LEFT JOIN evidence eb ON eb.id = cc.evidence_b_id
+            WHERE cc.case_id = ?
+            ORDER BY cc.created_at DESC
+            """,
+            (case_id,),
+        )
+    ).fetchall()
     audit_events = await ctx.repo.list_audit(workspace_id=ctx.workspace.id, case_id=case_id)
 
     await ctx.repo.write_audit(
@@ -908,6 +1284,7 @@ async def get_studio_case(
             }
             for d in db_rows
         ],
+        "comparisons": [dict(c) for c in comp_rows],
         "audit_log": [a.model_dump() for a in audit_events],
     }
 

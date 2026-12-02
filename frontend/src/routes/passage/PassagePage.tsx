@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { FourPearlRow, ProofGlyph } from '@/components/studio/ProofGlyph'
 import { Panel } from '@/components/ui/Panel'
@@ -168,11 +168,16 @@ export function PassagePage() {
                 className="flex items-center justify-between gap-4 rounded-lg border border-[var(--line)] px-4 py-3 bg-[var(--bg-soft)]"
               >
                 <div className="flex items-center gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-[var(--low)] shrink-0" />
+                  {ev.flagged || ev.needs_retry ? (
+                    <AlertTriangle className="w-4 h-4 text-[var(--med)] shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-[var(--low)] shrink-0" />
+                  )}
                   <div>
                     <div className="text-sm text-[var(--ink)]">{ev.label}</div>
                     <div className="text-[11px] font-mono text-[var(--ink-3)]">
                       {ev.proof.toUpperCase()} · {ev.kind}
+                      {(ev.flagged || ev.needs_retry) && ' · Clarification or clearer retry advised'}
                     </div>
                   </div>
                 </div>

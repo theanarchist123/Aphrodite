@@ -2,6 +2,7 @@
 :root[data-theme="dark"] {
   --bg: #0A0A12;
   --bg-2: #0F101A;
+  --bg-deep: #060609;
   --panel: #13141F;
   --panel-2: #191A28;
   --line: rgba(226, 218, 255, 0.10);
@@ -35,6 +36,7 @@
   --seam: #9A7420;
   --bg: #E9E9EF;
   --bg-2: #E1E1EA;
+  --bg-deep: #D4D4DF;
   --panel: #F8F8FB;
   --panel-2: #EFEFF5;
   --line: rgba(30, 22, 60, 0.11);

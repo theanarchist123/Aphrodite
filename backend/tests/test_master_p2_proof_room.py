@@ -346,3 +346,143 @@ def test_p2_aadhaar_masking_proof_room_ledger_and_retention(tmp_path):
         assert seal_res.json()["valid"] is True
         assert seal_res.json()["status"] == "active"
         assert seal_res.json()["candidate_initials"] is None
+
+
+def test_p2_wrong_media_and_silent_presence_flagging(tmp_path):
+    import struct
+    import wave
+
+    cfg = {
+        "scans_dir": str(tmp_path / "scans"),
+        "test_data_dir": str(tmp_path / "test_data"),
+        "db_path": str(tmp_path / "aphrodite.db"),
+    }
+    settings = Settings(_env_file=None, load_models_on_startup=False, yaml_config=cfg)
+    app = create_app(settings)
+
+    # Blank solid image (wrong ID / no-face selfie)
+    blank = Image.new("RGB", (300, 200), (180, 180, 180))
+    blank_buf = io.BytesIO()
+    blank.save(blank_buf, format="PNG")
+    blank_bytes = blank_buf.getvalue()
+    blank_b64 = base64.b64encode(blank_bytes).decode("ascii")
+
+    # 2 seconds of digital silence WAV (wrong/silent audio for spoken phrase)
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(struct.pack("<" + "h" * 32000, *([0] * 32000)))
+    silent_wav = wav_buf.getvalue()
+
+    with TestClient(app) as client:
+        tok = client.post(
+            "/auth/magic-link",
+            json={
+                "email": "priya@northwind.dev",
+                "name": "Priya Nair",
+                "workspace_name": "Northwind Labs",
+            },
+        ).json()["dev_token"]
+        assert client.post("/auth/verify", json={"token": tok}).status_code == 200
+
+        be_tpl = ROLE_TEMPLATES[0]
+        role_id = client.post(
+            "/roles",
+            json={
+                "title": be_tpl["title"],
+                "team": be_tpl["team"],
+                "location_policy": be_tpl["location_policy"],
+                "requirements": be_tpl["requirements"],
+                "recipe": be_tpl["recipe"],
+            },
+        ).json()["id"]
+
+        inv = client.post(
+            f"/roles/{role_id}/invites",
+            json={"candidate_name": "Test User", "candidate_email": "test@example.com"},
+        ).json()
+        p_tok = inv["passage_token"]
+        case_id = inv["case"]["id"]
+        assert (
+            client.post(
+                f"/p/{p_tok}/consent", json={"method": "recorded_notice", "withdrawn": False}
+            ).status_code
+            == 200
+        )
+
+        # 1. Non-Aadhaar & Non-PAN blank image -> flagged with clear warnings and unverified
+        bad_aadhaar = client.post(
+            f"/p/{p_tok}/id/mask",
+            json={"doc_type": "aadhaar", "image_b64": blank_b64},
+        ).json()
+        assert bad_aadhaar["doc_recognized"] is False
+        assert bad_aadhaar["face_detected"] is False
+        assert bad_aadhaar["mask_verified"] is False
+        assert len(bad_aadhaar["warnings"]) >= 2
+
+        bad_pan = client.post(
+            f"/p/{p_tok}/id/mask",
+            json={"doc_type": "pan", "image_b64": blank_b64},
+        ).json()
+        assert bad_pan["doc_recognized"] is False
+        assert bad_pan["mask_verified"] is False
+        assert len(bad_pan["warnings"]) >= 1
+
+        # 2. Wrong media types rejected with 400 wrong_media_type
+        bad_selfie_audio = client.post(
+            f"/p/{p_tok}/room/selfie",
+            files={"file": ("voice.wav", silent_wav, "audio/wav")},
+            data={"kind": "selfie", "total_chunks": "1"},
+        )
+        assert bad_selfie_audio.status_code == 400
+        assert bad_selfie_audio.json()["error"]["code"] == "wrong_media_type"
+
+        bad_presence_img = client.post(
+            f"/p/{p_tok}/room/presence",
+            files={"file": ("photo.png", blank_bytes, "image/png")},
+            data={"kind": "presence_phrase", "total_chunks": "1"},
+        )
+        assert bad_presence_img.status_code == 400
+        assert bad_presence_img.json()["error"]["code"] == "wrong_media_type"
+
+        bad_headturn_audio = client.post(
+            f"/p/{p_tok}/room/presence",
+            files={"file": ("voice.wav", silent_wav, "audio/wav")},
+            data={"kind": "presence_headturn", "total_chunks": "1"},
+        )
+        assert bad_headturn_audio.status_code == 400
+        assert bad_headturn_audio.json()["error"]["code"] == "wrong_media_type"
+
+        # 3. No-face selfie warns and does NOT turn identity proven
+        noface = client.post(
+            f"/p/{p_tok}/room/selfie",
+            files={"file": ("blank.png", blank_bytes, "image/png")},
+            data={"kind": "selfie", "total_chunks": "1"},
+        )
+        assert noface.status_code == 201
+        nf_body = noface.json()
+        assert nf_body["verified"] is False
+        assert any("no face" in w.lower() for w in nf_body["warnings"])
+        assert nf_body["proof_state"]["identity"] != "proven"
+
+        # 4. Silent WAV on spoken phrase fails phrase check & raises presence_failed doubt
+        silent_pres = client.post(
+            f"/p/{p_tok}/room/presence",
+            files={"file": ("silent.wav", silent_wav, "audio/wav")},
+            data={
+                "kind": "presence_phrase",
+                "phrase": "Copper lanterns steady the harbour.",
+                "total_chunks": "1",
+            },
+        )
+        assert silent_pres.status_code == 201
+        sp_body = silent_pres.json()
+        assert sp_body["verified"] is False
+        assert sp_body["quality"]["phrase_recall"] == 0.0
+        assert any(d["type"] == "presence_failed" for d in sp_body["doubts"])
+        assert sp_body["proof_state"]["presence"] == "in_doubt"
+
+        ledger = client.get(f"/cases/{case_id}").json()
+        assert "comparisons" in ledger

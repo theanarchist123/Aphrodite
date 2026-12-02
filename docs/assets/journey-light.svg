@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 256" width="1200" height="256" role="img" aria-label="The journey: invite, consent, proof room, interviews, doubt, decision, offer, Day One">
+<defs>
+<linearGradient id="word" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0.00" stop-color="#B02F68"/><stop offset="0.33" stop-color="#7A3A9E"/><stop offset="0.67" stop-color="#5B3FBF"/><stop offset="1.00" stop-color="#1D6E9E"/></linearGradient>
+<linearGradient id="nacre" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#FFC9DC"/><stop offset="0.25" stop-color="#CBB4FF"/><stop offset="0.50" stop-color="#A8DEFF"/><stop offset="0.75" stop-color="#BFF5DE"/><stop offset="1.00" stop-color="#FFE9C4"/></linearGradient>
+<radialGradient id="shine" cx="0.34" cy="0.28" r="0.75">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+<stop offset="0.28" stop-color="#FFFFFF" stop-opacity="0.12"/>
+<stop offset="1" stop-color="#1E143C" stop-opacity="0.32"/>
+</radialGradient>
+<radialGradient id="ga"><stop offset="0" stop-color="#966EF0" stop-opacity="0.22"/><stop offset="1" stop-color="#966EF0" stop-opacity="0"/></radialGradient>
+<radialGradient id="gb"><stop offset="0" stop-color="#F06EA0" stop-opacity="0.15"/><stop offset="1" stop-color="#F06EA0" stop-opacity="0"/></radialGradient>
+</defs>
+<style>
+.path{stroke-dasharray:1;stroke-dashoffset:1;animation:pa 7s ease .3s infinite}
+.drop{animation:dp 10s cubic-bezier(.2,.9,.3,1.2) infinite;transform-box:fill-box;transform-origin:center}
+.res{animation:rs 10s ease infinite}
+@keyframes pa{0%{stroke-dashoffset:1}70%,100%{stroke-dashoffset:0}}
+@keyframes dp{0%{opacity:0;transform:translateY(-26px) scale(.6)}6%{opacity:1;transform:none}92%{opacity:1}100%{opacity:0}}
+@keyframes rs{0%,8%{opacity:0}16%{opacity:1}92%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<clipPath id="card"><rect width="1200" height="256" rx="22"/></clipPath>
+<g clip-path="url(#card)">
+<rect width="1200" height="256" fill="#E9E9EF"/>
+<ellipse cx="600" cy="120" rx="560" ry="110" fill="url(#ga)"/>
+<line x1="100" y1="120" x2="1100" y2="120" stroke="#CFCDDB" stroke-width="3" stroke-linecap="round"/>
+<line class="path" x1="100" y1="120" x2="1100" y2="120" stroke="url(#word)" stroke-width="3" stroke-linecap="round" pathLength="1"/>
+<g class="drop" style="animation-delay:0.50s"><circle cx="100.0" cy="120" r="20" fill="url(#nacre)"/><circle cx="100.0" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="100.0" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Invite</text>
+<text x="100.0" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">01</text>
+<g class="drop" style="animation-delay:1.25s"><circle cx="242.85714285714286" cy="120" r="20" fill="url(#nacre)"/><circle cx="242.85714285714286" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="242.85714285714286" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Consent</text>
+<text x="242.85714285714286" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">02</text>
+<g class="drop" style="animation-delay:2.00s"><circle cx="385.7142857142857" cy="120" r="20" fill="url(#nacre)"/><circle cx="385.7142857142857" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="385.7142857142857" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Proof Room</text>
+<text x="385.7142857142857" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">03</text>
+<g class="drop" style="animation-delay:2.75s"><circle cx="528.5714285714286" cy="120" r="20" fill="url(#nacre)"/><circle cx="528.5714285714286" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="528.5714285714286" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Interviews</text>
+<text x="528.5714285714286" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">04</text>
+<g class="drop" style="animation-delay:3.50s"><circle cx="671.4285714285714" cy="120" r="22" fill="#EFC358"/><circle cx="671.4285714285714" cy="120" r="22" fill="url(#shine)"/><path d="M 663.4285714285714 99 L 674.4285714285714 114 L 666.4285714285714 125 L 681.4285714285714 141" fill="none" stroke="#17132A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g><g class="res" style="animation-delay:4.70s"><circle cx="671.4285714285714" cy="120" r="22" fill="url(#nacre)"/><circle cx="671.4285714285714" cy="120" r="22" fill="url(#shine)"/><path d="M 663.4285714285714 99 L 674.4285714285714 114 L 666.4285714285714 125 L 681.4285714285714 141" fill="none" stroke="#9A7420" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="671.4285714285714" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Doubt</text>
+<text x="671.4285714285714" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">05</text>
+<g class="drop" style="animation-delay:4.25s"><circle cx="814.2857142857143" cy="120" r="20" fill="url(#nacre)"/><circle cx="814.2857142857143" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="814.2857142857143" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Decision</text>
+<text x="814.2857142857143" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">06</text>
+<g class="drop" style="animation-delay:5.00s"><circle cx="957.1428571428571" cy="120" r="20" fill="url(#nacre)"/><circle cx="957.1428571428571" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="957.1428571428571" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Offer</text>
+<text x="957.1428571428571" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">07</text>
+<g class="drop" style="animation-delay:5.75s"><circle cx="1100.0" cy="120" r="20" fill="url(#nacre)"/><circle cx="1100.0" cy="120" r="20" fill="url(#shine)"/></g>
+<text x="1100.0" y="178" font-family="'Bodoni Moda','Bodoni 72',Didot,'Bodoni MT',Georgia,serif" font-size="15" fill="#17132A" text-anchor="middle" font-style="italic">Day One</text>
+<text x="1100.0" y="74" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="12" fill="#6E6886" text-anchor="middle" letter-spacing="2">08</text>
+<text x="600" y="232" font-family="'IBM Plex Mono',SFMono-Regular,Consolas,Menlo,monospace" font-size="14" fill="#6E6886" text-anchor="middle" letter-spacing="1">A doubt on the way becomes a gold seam, not a rejection.</text>
+</g>
+<rect x="0.5" y="0.5" width="1199" height="255" rx="22" fill="none" stroke="#CFCDDB"/>
+</svg>

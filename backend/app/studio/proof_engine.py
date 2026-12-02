@@ -113,8 +113,12 @@ def resolve_single_proof(
 
     p_evs = [e for e in evidences if e["proof"] == proof]
     if proof == "identity":
-        has_selfie = any(e["kind"] in ("selfie", "identity_anchor", "interview") for e in p_evs)
-        if has_verified_id_doc and has_selfie:
+        has_usable_selfie = any(
+            e["kind"] in ("selfie", "interview")
+            and json.loads(e.get("quality_json") or "{}").get("face") in ("good", "low_quality")
+            for e in p_evs
+        )
+        if has_verified_id_doc and has_usable_selfie:
             return "proven"
         return "open"
     if proof == "presence":

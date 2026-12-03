@@ -1,6 +1,8 @@
+import { motion, useReducedMotion } from 'motion/react'
 import type { SealCheckResult } from '@/lib/studio-types'
 
 export function PressedSeal({ seal }: { seal: SealCheckResult }) {
+  const reduce = useReducedMotion()
   const mono = (seal.workspace_name || 'Aphrodite')
     .split(/\s+/)
     .slice(0, 2)
@@ -15,16 +17,22 @@ export function PressedSeal({ seal }: { seal: SealCheckResult }) {
         : 'var(--crit)'
 
   return (
-    <div
-      className="rounded-2xl border p-6 flex flex-col sm:flex-row items-center gap-6"
+    <motion.div
+      initial={reduce ? false : { opacity: 0, y: 24, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      className="rounded-[26px] border p-7 flex flex-col sm:flex-row items-center gap-7 shadow-[var(--shadow-lg)]"
       style={{
-        background: 'var(--panel-2)',
+        background: 'var(--panel)',
         borderColor: `color-mix(in srgb, ${tone} 45%, var(--line))`,
       }}
     >
       {/* Pressed Wax/Nacre Seal Emblem */}
-      <div
-        className="w-24 h-24 rounded-full flex flex-col items-center justify-center shrink-0 relative border-2"
+      <motion.div
+        initial={reduce ? false : { scale: 1.9, rotate: -24, opacity: 0 }}
+        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.25 }}
+        className="w-28 h-28 rounded-full flex flex-col items-center justify-center shrink-0 relative border-2 shadow-[0_14px_30px_-10px_rgba(60,40,140,0.45),inset_0_-6px_10px_rgba(40,20,80,0.18)]"
         style={{
           borderColor: tone,
           background:
@@ -40,7 +48,7 @@ export function PressedSeal({ seal }: { seal: SealCheckResult }) {
         <span className="font-mono text-[9px] uppercase tracking-[0.14em] mt-0.5">
           {seal.status === 'active' ? 'VERIFIED' : seal.status.toUpperCase()}
         </span>
-      </div>
+      </motion.div>
 
       <div className="flex-1 min-w-0 text-center sm:text-left">
         <div className="font-mono text-[10px] uppercase tracking-[0.16em]" style={{ color: tone }}>
@@ -82,6 +90,6 @@ export function PressedSeal({ seal }: { seal: SealCheckResult }) {
           {seal.issued_at && <span>Issued: {seal.issued_at.slice(0, 10)}</span>}
         </div>
       </div>
-    </div>
+    </motion.div>
   )
 }

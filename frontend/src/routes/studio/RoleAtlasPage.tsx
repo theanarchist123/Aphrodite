@@ -5,6 +5,7 @@ import { RecipeGlyph } from '@/components/studio/RecipeGlyph'
 import { Panel } from '@/components/ui/Panel'
 import { createInvite, listRoles } from '@/lib/studio-api'
 import { useStudioAuth } from '@/lib/studio-auth'
+import { Segmented } from '@/components/ui/Segmented'
 import { SAMPLE_ROLES } from '@/mocks/master-fixtures'
 
 export function RoleAtlasPage() {
@@ -65,22 +66,13 @@ export function RoleAtlasPage() {
         </Link>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {(['all', 'open', 'paused', 'closed'] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setStatusFilter(s)}
-            className="px-3 py-1.5 rounded-full text-xs font-mono uppercase tracking-[0.08em] border transition"
-            style={{
-              background: statusFilter === s ? 'var(--panel-2)' : 'transparent',
-              borderColor: statusFilter === s ? 'var(--accent)' : 'var(--line)',
-              color: statusFilter === s ? 'var(--ink)' : 'var(--ink-2)',
-            }}
-          >
-            {s}
-          </button>
-        ))}
+      <div>
+        <Segmented
+          label="Filter roles"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={(['all', 'open', 'paused', 'closed'] as const).map((s) => ({ value: s, label: s[0]!.toUpperCase() + s.slice(1) }))}
+        />
       </div>
 
       {roles.length === 0 ? (

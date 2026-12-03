@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { FourPearlRow } from '@/components/studio/ProofGlyph'
 import { Panel } from '@/components/ui/Panel'
 import { fetchRoleRiver, moveCaseStage } from '@/lib/studio-api'
+import { Segmented } from '@/components/ui/Segmented'
 import { SAMPLE_CASES, SAMPLE_ROLES } from '@/mocks/master-fixtures'
 
 export function RiverPage() {
@@ -81,20 +82,16 @@ export function RiverPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(['all', 'in_doubt', 'stuck'] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1 rounded-full text-xs font-mono border ${
-                filter === f
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]'
-                  : 'border-[var(--line)] text-[var(--ink-3)]'
-              }`}
-            >
-              {f === 'all' ? 'All pearls' : f === 'in_doubt' ? 'In doubt' : 'Stuck'}
-            </button>
-          ))}
+          <Segmented
+            label="Filter candidates"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all' as const, label: 'Everyone' },
+              { value: 'in_doubt' as const, label: 'In doubt' },
+              { value: 'stuck' as const, label: 'Stuck' },
+            ]}
+          />
           <div className="flex rounded-lg border border-[var(--line)] overflow-hidden ml-2">
             <button
               type="button"
@@ -152,7 +149,7 @@ export function RiverPage() {
                       draggable={!isSample}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', c.id)}
                       to={`/studio/cases/${encodeURIComponent(c.id)}`}
-                      className={`rounded-xl border p-3 bg-[var(--bg-deep)] hover:border-[var(--accent)] transition flex flex-col gap-2 ${
+                      className={`rounded-xl border p-3 bg-[var(--panel-2)] hover:border-[var(--accent)] transition flex flex-col gap-2 ${
                         c.stuck ? 'mt-4 opacity-70 border-dashed' : 'border-[var(--line)]'
                       } ${c.open_doubts_count > 0 ? 'border-[var(--proof-doubt)]' : ''}`}
                     >

@@ -72,7 +72,7 @@ export function ExhibitPage() {
         </div>
         <Link
           to={`/studio/cases/${encodeURIComponent(ex.case_id)}`}
-          className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)]"
+          className="aph-btn"
         >
           ← Back to Case Ledger
         </Link>

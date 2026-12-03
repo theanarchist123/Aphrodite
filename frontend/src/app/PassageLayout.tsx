@@ -1,46 +1,40 @@
-import { Link, Outlet } from 'react-router-dom'
+import { ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Pearl } from '@/components/brand/Pearl'
-import { useTheme } from '@/lib/theme'
+import { AnimatedOutlet, ThemeToggle } from '@/components/ui/Motion'
 
 export function PassageLayout() {
-  const { theme, toggleTheme: toggle } = useTheme()
-
   return (
     <div className="min-h-screen flex flex-col">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <header className="border-b border-[var(--line)] bg-[var(--panel)]/80 backdrop-blur">
-        <div className="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <Link to="/" className="inline-flex items-center gap-2.5">
-            <Pearl size={20} />
-            <span className="font-serif text-lg text-[var(--ink)]">Aphrodite</span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
-              Passage
+      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] backdrop-blur-xl">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <Link to="/" className="group inline-flex items-center gap-2.5">
+            <span className="transition-transform duration-500 group-hover:rotate-[200deg]">
+              <Pearl size={22} />
             </span>
+            <span className="font-serif text-[22px] leading-none text-[var(--ink)]">Aphrodite</span>
+            <span className="aph-chip !py-0.5 !text-[11px]">Passage</span>
           </Link>
 
-          <div className="flex items-center gap-3">
-            <Link
-              to="/seal"
-              className="font-mono text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              Seal Check
+          <div className="flex items-center gap-2">
+            <Link to="/seal" className="aph-btn ghost !px-3 !py-2 !text-[13px]">
+              <ShieldCheck size={15} /> Seal Check
             </Link>
-            <button
-              type="button"
-              onClick={toggle}
-              className="font-mono text-[11px] px-2.5 py-1 rounded-full border border-[var(--line)] text-[var(--ink-2)]"
-            >
-              {theme === 'dark' ? 'Marble' : 'Abyss'}
-            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>
 
-      <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-4 py-8">
-        <Outlet />
+      <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-4 py-10">
+        <AnimatedOutlet />
       </main>
+
+      <footer className="max-w-3xl w-full mx-auto px-4 pb-10 text-center text-[12px] text-[var(--ink-3)]">
+        Real employers never ask for money for interviews, training, equipment or offers.
+      </footer>
     </div>
   )
 }

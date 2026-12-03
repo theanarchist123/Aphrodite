@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { humanize } from '@/lib/format'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -148,7 +149,7 @@ function VerificationOutcomeBanner({
       )}
       {doubts.map((d) => (
         <div key={d.id} className="font-mono text-[11px] text-[var(--med)]">
-          Flagged ({d.type}): {d.reason}
+          Flagged ({humanize(d.type)}): {d.reason}
         </div>
       ))}
       {comparisons.length > 0 && (
@@ -420,31 +421,51 @@ export function ProofRoomPage() {
       )}
 
       {/* Stepper */}
-      <nav aria-label="Proof Room steps" className="flex flex-wrap gap-2">
-        {STEP_LABELS.map((item) => {
-          const active = item.id === step
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setStep(item.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-mono border transition ${
-                active
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]'
-                  : 'border-[var(--line)] bg-[var(--bg-soft)] text-[var(--ink-3)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {item.title}
-            </button>
-          )
-        })}
+      <nav aria-label="Proof Room steps">
+        <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${STEP_LABELS.length}, minmax(0, 1fr))` }}>
+          <span className="absolute left-[10%] right-[10%] top-[15px] h-[2px] bg-[var(--line-2)]" />
+          <span
+            className="absolute left-[10%] top-[15px] h-[2px] bg-[linear-gradient(90deg,var(--accent),var(--accent-2))] transition-[width] duration-700"
+            style={{ width: `${(STEP_LABELS.findIndex((x) => x.id === step) / (STEP_LABELS.length - 1)) * 80}%` }}
+          />
+          {STEP_LABELS.map((item, idx) => {
+            const cur = STEP_LABELS.findIndex((x) => x.id === step)
+            const active = item.id === step
+            const done = idx < cur
+            return (
+              <li key={item.id} className="relative flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(item.id)}
+                  className="group flex flex-col items-center gap-2"
+                  aria-current={active ? 'step' : undefined}
+                >
+                  <span
+                    className={`h-8 w-8 rounded-full border-2 inline-flex items-center justify-center text-[12px] font-medium transition-all duration-500 ${
+                      active
+                        ? 'border-[var(--accent)] bg-[var(--panel)] text-[var(--accent)] scale-110 shadow-[0_0_0_6px_var(--accent-soft)]'
+                        : done
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
+                          : 'border-[var(--line-2)] bg-[var(--panel)] text-[var(--ink-3)] group-hover:border-[var(--ink-3)]'
+                    }`}
+                  >
+                    {done ? '✓' : idx + 1}
+                  </span>
+                  <span className={`text-[12px] text-center leading-tight ${active ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>
+                    {item.title.replace(/^\d · /, '')}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
       </nav>
 
       {/* Step 1: Tuning */}
       {step === 'tuning' && (
         <Panel title="Tuning" note="Check lighting and microphone calmly before any recording">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-            <div className="aspect-video rounded-xl border border-[var(--line)] bg-[var(--bg-deep)] flex items-center justify-center relative overflow-hidden">
+            <div className="aspect-video rounded-xl border border-[var(--line)] bg-[var(--panel-2)] flex items-center justify-center relative overflow-hidden">
               <video
                 ref={videoRef}
                 autoPlay
@@ -485,14 +506,14 @@ export function ProofRoomPage() {
                 <button
                   type="button"
                   onClick={runHardwareTuning}
-                  className="px-4 py-2 rounded-lg border border-[var(--line)] text-xs font-medium text-[var(--ink)] hover:border-[var(--ink-2)]"
+                  className="aph-btn"
                 >
                   Test Camera & Mic
                 </button>
                 <button
                   type="button"
                   onClick={() => setStep('anchor')}
-                  className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                  className="aph-btn primary"
                 >
                   Continue to Anchor ID →
                 </button>
@@ -561,7 +582,7 @@ export function ProofRoomPage() {
                       : undefined
                     maskMut.mutate({ b64: rawB64, boxes, last4: manualLast4 })
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)]"
+                  className="aph-btn"
                 >
                   <EyeOff className="w-3.5 h-3.5" />
                   {manualBand ? 'Hide manual ink bar' : 'Adjust ink bar position'}
@@ -655,7 +676,7 @@ export function ProofRoomPage() {
                         maxLength={4}
                         value={manualLast4}
                         onChange={(e) => setManualLast4(e.target.value.slice(0, 4))}
-                        className="px-2.5 py-1.5 rounded border border-[var(--line)] bg-[var(--bg-deep)] text-[var(--ink)] w-28"
+                        className="px-2.5 py-1.5 rounded border border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink)] w-28"
                       />
                     </label>
                   </div>
@@ -670,7 +691,7 @@ export function ProofRoomPage() {
                         type="button"
                         disabled={confirmIdMut.isPending || (!preview.mask_verified && !manualBand)}
                         onClick={() => confirmIdMut.mutate()}
-                        className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+                        className="aph-btn primary"
                       >
                         {confirmIdMut.isPending ? 'Saving masked copy…' : 'Confirm Masked ID'}
                       </button>
@@ -739,7 +760,7 @@ export function ProofRoomPage() {
               <button
                 type="button"
                 onClick={() => setStep('presence')}
-                className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                className="aph-btn primary"
               >
                 Continue to Presence →
               </button>
@@ -843,7 +864,7 @@ export function ProofRoomPage() {
               <button
                 type="button"
                 onClick={() => setStep('screening')}
-                className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                className="aph-btn primary"
               >
                 Continue to Screening →
               </button>
@@ -890,7 +911,7 @@ export function ProofRoomPage() {
               <button
                 type="button"
                 onClick={() => setStep('sealed')}
-                className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                className="aph-btn primary"
               >
                 Seal & Review Proof Status →
               </button>
@@ -914,7 +935,7 @@ export function ProofRoomPage() {
             <div>
               <Link
                 to={`/p/${encodeURIComponent(token)}/journey`}
-                className="inline-flex items-center px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                className="aph-btn primary"
               >
                 View Your Path of Pearls →
               </Link>

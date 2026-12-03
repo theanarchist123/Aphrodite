@@ -4,6 +4,9 @@ import { AlertTriangle, CheckCircle2, Send, ShieldCheck, XCircle } from 'lucide-
 import { Link } from 'react-router-dom'
 import { Constellation } from '@/components/hiring/Constellation'
 import { Panel } from '@/components/ui/Panel'
+import { Segmented } from '@/components/ui/Segmented'
+import { ProofGlyph } from '@/components/studio/ProofGlyph'
+import { humanize } from '@/lib/format'
 import { actOnDoubt, fetchStudioDoubts, sendDoubtChallenge } from '@/lib/studio-api'
 import type { StudioDoubt } from '@/lib/studio-types'
 import { SAMPLE_DOUBTS } from '@/mocks/master-fixtures'
@@ -118,27 +121,20 @@ export function DoubtDeskPage() {
     <div className="wrap py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)]">
-            Doubt Desk · The Resolution Path
-          </p>
-          <h1 className="font-display text-3xl text-[var(--ink)]">Open Doubts & Fair Challenges</h1>
+          <div className="eyebrow">Doubt Desk</div>
+          <h1 className="mt-2">
+            Every doubt gets <span className="italic text-[var(--ink-3)]">a fair way out.</span>
+          </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {['ALL', 'RAISED', 'CHALLENGE_SENT', 'RESPONDED', 'RESOLVED', 'DISMISSED'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1 rounded-full text-xs font-mono border ${
-                statusFilter === st
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]'
-                  : 'border-[var(--line)] text-[var(--ink-3)]'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Filter doubts by status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={['ALL', 'RAISED', 'CHALLENGE_SENT', 'RESPONDED', 'RESOLVED', 'DISMISSED'].map((st) => ({
+            value: st,
+            label: st === 'ALL' ? 'All' : humanize(st),
+          }))}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -161,23 +157,29 @@ export function DoubtDeskPage() {
                       setChallengeType(d.allowed_challenges[0]!)
                     }
                   }}
-                  className={`text-left rounded-xl border p-3.5 transition flex flex-col gap-1.5 ${
+                  className={`relative text-left rounded-2xl border p-4 flex gap-3 ${
                     active
-                      ? 'border-[var(--seam)] bg-[var(--seam)]/10'
-                      : 'border-[var(--line)] bg-[var(--bg-soft)] hover:border-[var(--accent)]'
+                      ? 'border-[var(--line-2)] bg-[var(--panel)] shadow-[var(--shadow-md)]'
+                      : 'border-transparent hover:bg-[var(--panel)] hover:border-[var(--line)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sm text-[var(--ink)]">
-                      {d.candidate_name}
+                  {active && <span className="absolute left-0 top-4 bottom-4 w-[3px] rounded-full bg-[var(--accent)]" />}
+                  <span className="mt-0.5">
+                    <ProofGlyph
+                      state={d.status === 'RESOLVED' ? 'resolved' : d.status === 'UNRESOLVED' ? 'unresolved' : d.status === 'DISMISSED' ? 'proven' : 'in_doubt'}
+                      size={18}
+                    />
+                  </span>
+                  <span className="min-w-0 flex-1 flex flex-col gap-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[14px] text-[var(--ink)] truncate">{d.candidate_name}</span>
+                      <span className="aph-chip !py-0.5 !text-[11px]">{humanize(d.status)}</span>
                     </span>
-                    <span className="font-mono text-[10px] uppercase text-[var(--ink-3)]">
-                      {d.status}
+                    <span className="text-[12.5px] text-[var(--ink-2)]">{humanize(d.type)}</span>
+                    <span className="text-[11.5px] text-[var(--ink-3)]">
+                      <span className="font-mono">{d.case_ref}</span> · {humanize(d.raised_by)}
                     </span>
-                  </div>
-                  <div className="text-xs font-mono text-[var(--ink-3)]">
-                    {d.case_ref} · {d.proof.toUpperCase()} · {d.raised_by}
-                  </div>
+                  </span>
                 </button>
               )
             })
@@ -189,29 +191,33 @@ export function DoubtDeskPage() {
           {selected && (
             <>
               <Panel
-                title={`${selected.candidate_name} (${selected.case_ref})`}
-                note={`${selected.role_title} · ${selected.type}`}
+                title={selected.candidate_name ?? ''}
+                note={`${selected.case_ref} · ${selected.role_title} · ${humanize(selected.type)}`}
               >
                 {/* 5-Station Rail */}
-                <ol
-                  aria-label="Resolution Path stations"
-                  className="grid grid-cols-5 gap-2 mb-5 pb-4 border-b border-[var(--line)]"
-                >
+                <ol aria-label="Resolution path" className="relative grid grid-cols-5 mb-6 pb-6 border-b border-[var(--line)]">
+                  <span className="absolute left-[10%] right-[10%] top-[13px] h-[2px] bg-[var(--line-2)]" />
+                  <span
+                    className="absolute left-[10%] top-[13px] h-[2px] bg-[linear-gradient(90deg,var(--accent),var(--seam))] transition-[width] duration-700"
+                    style={{ width: `${(activeIdx / (STATIONS.length - 1)) * 80}%` }}
+                  />
                   {STATIONS.map((st, idx) => {
                     const reached = idx <= activeIdx
                     const isCurrent = idx === activeIdx
                     return (
-                      <li
-                        key={st}
-                        className={`rounded-lg border px-2 py-2 text-center font-mono text-[11px] ${
-                          isCurrent
-                            ? 'border-[var(--seam)] bg-[var(--seam)]/15 text-[var(--ink)]'
-                            : reached
-                              ? 'border-[var(--low)]/40 text-[var(--ink)]'
-                              : 'border-[var(--line)] text-[var(--ink-3)] opacity-60'
-                        }`}
-                      >
-                        {st}
+                      <li key={st} className="relative flex flex-col items-center gap-2">
+                        <span
+                          className={`h-7 w-7 rounded-full border-2 inline-flex items-center justify-center text-[11px] font-mono transition-all duration-500 ${
+                            isCurrent
+                              ? 'border-[var(--seam)] bg-[var(--panel)] text-[var(--seam)] scale-110 shadow-[0_0_0_6px_color-mix(in_srgb,var(--seam)_15%,transparent)]'
+                              : reached
+                                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
+                                : 'border-[var(--line-2)] bg-[var(--panel)] text-[var(--ink-3)]'
+                          }`}
+                        >
+                          {reached && !isCurrent ? '✓' : idx + 1}
+                        </span>
+                        <span className={`text-[12px] ${isCurrent ? 'font-medium text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>{st}</span>
                       </li>
                     )
                   })}
@@ -219,28 +225,30 @@ export function DoubtDeskPage() {
 
                 {/* Sensor Reliability Note (§7.13) */}
                 {dismissPct !== null && (
-                  <div className="rounded-lg border border-[var(--med)]/35 bg-[var(--med)]/10 px-3.5 py-2.5 text-xs text-[var(--ink-2)] mb-4">
-                    <strong>Sensor history:</strong> {selected.raised_by.replace(/_/g, ' ')} doubts
-                    were dismissed <strong>{dismissPct}%</strong> of the time in the last 90 days.
-                    Always weigh human context cleanly.
+                  <div className="flex items-center gap-4 rounded-2xl border border-[var(--line)] bg-[var(--panel-2)] px-4 py-3.5 mb-5">
+                    <div className="font-serif text-[38px] leading-none text-[var(--med)]">{dismissPct}%</div>
+                    <div className="text-[13px] text-[var(--ink-2)]">
+                      of {humanize(selected.raised_by).toLowerCase()} doubts were dismissed by reviewers in the
+                      last 90 days. Weigh this sensor accordingly.
+                    </div>
                   </div>
                 )}
 
-                <p className="text-sm text-[var(--ink)] mb-4">{selected.reason}</p>
+                <p className="text-[15px] leading-relaxed text-[var(--ink)] mb-4">{selected.reason}</p>
 
                 <div className="flex flex-wrap gap-3 text-xs">
                   <Link
                     to={`/studio/cases/${encodeURIComponent(selected.case_id)}`}
-                    className="text-[var(--accent)] underline"
+                    className="aph-btn !py-2"
                   >
-                    Open Candidate Ledger →
+                    Open candidate file →
                   </Link>
                   {selected.evidence_ids[0] && (
                     <Link
                       to={`/studio/cases/${encodeURIComponent(selected.case_id)}/exhibits/${encodeURIComponent(selected.evidence_ids[0])}`}
-                      className="text-[var(--accent)] underline"
+                      className="aph-btn ghost !py-2"
                     >
-                      Inspect Exhibit →
+                      Inspect the evidence →
                     </Link>
                   )}
                 </div>
@@ -288,12 +296,12 @@ export function DoubtDeskPage() {
               </Panel>
 
               {/* Station 2/3: Challenge & Candidate Response */}
-              <Panel title="Challenge & Candidate Response" note="Gives the candidate a calm exit path">
+              <Panel title="Send a fair challenge" note="The candidate chooses how to answer">
                 <div className="flex flex-col gap-4">
                   {selected.challenge ? (
                     <div className="rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] p-3 text-xs">
                       <div className="font-mono text-[var(--ink-3)]">
-                        Challenge sent: {selected.challenge.type.replace(/_/g, ' ')} · Deadline{' '}
+                        Challenge sent: {humanize(selected.challenge.type)} · due{' '}
                         {new Date(selected.challenge.deadline).toLocaleString()}
                       </div>
                       {selected.challenge.response_text && (
@@ -307,14 +315,14 @@ export function DoubtDeskPage() {
                       <select
                         value={challengeType}
                         onChange={(e) => setChallengeType(e.target.value)}
-                        className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] text-xs text-[var(--ink)]"
+                        className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs text-[var(--ink)]"
                       >
                         {(selected.allowed_challenges.length > 0
                           ? selected.allowed_challenges
                           : ['live_call', 'rerecord_presence', 'explanation']
                         ).map((ch) => (
                           <option key={ch} value={ch}>
-                            {ch.replace(/_/g, ' ')}
+                            {humanize(ch)}
                           </option>
                         ))}
                       </select>
@@ -324,16 +332,16 @@ export function DoubtDeskPage() {
                         max={168}
                         value={deadlineHours}
                         onChange={(e) => setDeadlineHours(Number(e.target.value))}
-                        className="w-24 px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] text-xs font-mono text-[var(--ink)]"
+                        className="w-24 px-2.5 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs font-mono text-[var(--ink)]"
                       />
                       <span className="text-xs font-mono text-[var(--ink-3)]">hours deadline</span>
                       <button
                         type="button"
                         disabled={challengeMut.isPending}
                         onClick={() => challengeMut.mutate()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                        className="aph-btn primary"
                       >
-                        <Send className="w-3.5 h-3.5" /> Send Challenge
+                        <Send className="w-3.5 h-3.5" /> Send challenge
                       </button>
                     </div>
                   )}
@@ -342,14 +350,18 @@ export function DoubtDeskPage() {
 
               {/* Station 5: Outcome (Resolve / Dismiss / Unresolve) */}
               <Panel
-                title="Human Outcome"
-                note="Resolving fills the stone crack with a gold seam; dismissing updates sensor accuracy"
+                title="Outcome"
+                note="A person decides. Resolving heals the crack in gold."
               >
                 {selected.status === 'RESOLVED' ||
                 selected.status === 'DISMISSED' ||
                 selected.status === 'UNRESOLVED' ? (
-                  <div className="rounded-xl border border-[var(--seam)]/55 bg-[var(--seam)]/10 p-4 text-sm text-[var(--ink)]">
-                    <strong>{selected.status}</strong> — {selected.resolution_note ?? 'Recorded'}
+                  <div className="flex items-start gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--seam)_45%,transparent)] bg-[color-mix(in_srgb,var(--seam)_8%,transparent)] p-4 text-sm text-[var(--ink)]">
+                    <ProofGlyph state={selected.status === 'RESOLVED' ? 'resolved' : selected.status === 'UNRESOLVED' ? 'unresolved' : 'proven'} size={22} />
+                    <div>
+                      <div className="font-medium">{humanize(selected.status)}</div>
+                      <div className="mt-0.5 text-[var(--ink-2)]">{selected.resolution_note ?? 'Recorded'}</div>
+                    </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
@@ -358,14 +370,14 @@ export function DoubtDeskPage() {
                       value={outcomeReason}
                       onChange={(e) => setOutcomeReason(e.target.value)}
                       placeholder="Write a clear human reason before choosing an outcome…"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 text-xs text-[var(--ink)]"
+                      className="w-full p-3.5 text-[14px]"
                     />
                     <div className="flex flex-wrap gap-3">
                       <button
                         type="button"
                         disabled={outcomeReason.trim().length < 4 || outcomeMut.isPending}
                         onClick={() => outcomeMut.mutate('resolve')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--seam)] bg-[var(--seam)]/15 text-xs font-medium text-[var(--ink)] disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 aph-btn !border-[var(--seam)] disabled:opacity-40"
                       >
                         <ShieldCheck className="w-4 h-4 text-[var(--seam)]" /> Resolve (Gold Seam)
                       </button>
@@ -373,7 +385,7 @@ export function DoubtDeskPage() {
                         type="button"
                         disabled={outcomeReason.trim().length < 4 || outcomeMut.isPending}
                         onClick={() => outcomeMut.mutate('dismiss')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--low)]/50 text-xs font-medium text-[var(--low)] disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 aph-btn disabled:opacity-40"
                       >
                         <CheckCircle2 className="w-4 h-4" /> Dismiss Sensor Alert
                       </button>
@@ -381,7 +393,7 @@ export function DoubtDeskPage() {
                         type="button"
                         disabled={outcomeReason.trim().length < 4 || outcomeMut.isPending}
                         onClick={() => outcomeMut.mutate('unresolve')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)] disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 aph-btn ghost disabled:opacity-40"
                       >
                         <XCircle className="w-4 h-4" /> Mark Unresolved
                       </button>

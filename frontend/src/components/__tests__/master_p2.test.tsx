@@ -25,7 +25,7 @@ describe('Master Plan P2 Proof Room, Passage & Ledger UI', () => {
     )
 
     expect(screen.getByText('Quiet Capture Sanctuary')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '2 · Anchor ID & Selfie' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Anchor ID & Selfie/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue to Anchor ID →' })).toBeInTheDocument()
   })
 
@@ -53,6 +53,6 @@ describe('Master Plan P2 Proof Room, Passage & Ledger UI', () => {
     expect(await screen.findByText('Arjun Menon')).toBeInTheDocument()
     expect(screen.getByLabelText('The Four Pillars')).toBeInTheDocument()
     expect(screen.getByText('The Golden Thread')).toBeInTheDocument()
-    expect(screen.getByText(/Kintsugi resolved:/i)).toBeInTheDocument()
+    expect(screen.getByText(/Healed in gold/i)).toBeInTheDocument()
   })
 })

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { humanize } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -98,7 +99,7 @@ export function ClaimMapPage() {
         <div className="flex flex-wrap items-center gap-3">
           <Link
             to={`/studio/cases/${encodeURIComponent(id)}`}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)]"
+            className="aph-btn"
           >
             ← Back to Ledger
           </Link>
@@ -106,7 +107,7 @@ export function ClaimMapPage() {
             type="button"
             disabled={approvedCount === 0 || scheduleMut.isPending}
             onClick={() => scheduleMut.mutate()}
-            className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+            className="aph-btn primary"
           >
             Open Prompter ({approvedCount} approved) →
           </button>
@@ -124,10 +125,10 @@ export function ClaimMapPage() {
         <button
           type="button"
           onClick={() => setReqFilter('all')}
-          className={`px-3 py-1 rounded-full text-xs font-mono border ${
+          className={`px-3.5 py-1.5 rounded-full text-[13px] border transition ${
             reqFilter === 'all'
-              ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]'
-              : 'border-[var(--line)] text-[var(--ink-3)]'
+              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
+              : 'border-[var(--line-2)] bg-[var(--panel)] text-[var(--ink-2)] hover:border-[var(--ink-3)] hover:text-[var(--ink)]'
           }`}
         >
           All requirements ({claims.length})
@@ -137,10 +138,10 @@ export function ClaimMapPage() {
             key={req.id}
             type="button"
             onClick={() => setReqFilter(req.id)}
-            className={`px-3 py-1 rounded-full text-xs font-mono border ${
+            className={`px-3.5 py-1.5 rounded-full text-[13px] border transition ${
               reqFilter === req.id
-                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]'
-                : 'border-[var(--line)] text-[var(--ink-3)]'
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
+                : 'border-[var(--line-2)] bg-[var(--panel)] text-[var(--ink-2)] hover:border-[var(--ink-3)] hover:text-[var(--ink)]'
             }`}
           >
             {req.text}
@@ -158,7 +159,7 @@ export function ClaimMapPage() {
           >
             {!isSample && (
               <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b border-[var(--line)]">
-                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs cursor-pointer">
+                <label className="aph-btn !py-2 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload PDF / DOCX / TXT</span>
                   <input
@@ -175,7 +176,7 @@ export function ClaimMapPage() {
                   type="button"
                   disabled={!query.data?.resume_text || extractMut.isPending}
                   onClick={() => extractMut.mutate()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+                  className="aph-btn primary !py-2"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {extractMut.isPending ? 'Extracting…' : 'Extract Claims'}
@@ -212,13 +213,13 @@ export function ClaimMapPage() {
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
                   placeholder="Paste candidate résumé text or upload a file above…"
-                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 text-xs text-[var(--ink)]"
+                  className="w-full p-3.5 text-[14px]"
                 />
                 <button
                   type="button"
                   disabled={pasteText.trim().length < 10 || uploadMut.isPending}
                   onClick={() => uploadMut.mutate({ text: pasteText })}
-                  className="self-start px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)]"
+                  className="self-start aph-btn"
                 >
                   Save Résumé Text
                 </button>
@@ -241,18 +242,18 @@ export function ClaimMapPage() {
               return (
                 <div
                   key={cl.id}
-                  className="rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] p-4 flex flex-col gap-3"
+                  className="aph-lift rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5 flex flex-col gap-3 shadow-[var(--shadow-sm)]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded font-mono text-[10px] uppercase border border-[var(--line)] text-[var(--ink-3)]">
-                        {cl.type}
+                        {humanize(cl.type)}
                       </span>
                       <span className="font-mono text-[10px] uppercase" style={{ color: tone.color }}>
                         ● {tone.label}
                       </span>
                       <span className="font-mono text-[10px] uppercase text-[var(--ink-3)]">
-                        · {cl.status}
+                        · {humanize(cl.status)}
                       </span>
                     </div>
 
@@ -278,7 +279,7 @@ export function ClaimMapPage() {
                     )}
                   </div>
 
-                  <p className="text-sm font-medium text-[var(--ink)]">{cl.text}</p>
+                  <p className="font-serif text-[22px] leading-snug text-[var(--ink)]">{cl.text}</p>
 
                   {cl.questions.length > 0 && (
                     <div className="border-t border-[var(--line)] pt-2.5 flex flex-col gap-1.5 text-xs text-[var(--ink-2)]">

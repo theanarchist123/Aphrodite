@@ -14,9 +14,12 @@
     "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/lib/api-types.ts"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource/bodoni-moda": "^5.1.1",
     "@fontsource/ibm-plex-mono": "^5.1.1",
     "@fontsource/instrument-sans": "^5.1.1",
+    "@fontsource/instrument-serif": "^5.3.0",
     "@radix-ui/react-slider": "^1.2.3",
     "@tanstack/react-query": "^5.66.0",
     "d3-scale": "^4.0.2",

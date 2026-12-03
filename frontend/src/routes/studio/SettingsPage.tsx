@@ -70,20 +70,21 @@ export function SettingsPage() {
   if (!ws) return null
 
   return (
-    <div className="wrap py-8 flex flex-col gap-6 max-w-4xl">
-      <div>
+    <div className="wrap py-10 grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+      <div className="xl:col-span-2">
         <div className="eyebrow">{ws.name} · Settings</div>
-        <h1 className="text-3xl font-serif text-[var(--ink)] mt-1">
-          Workspace, Signing Key & Hiring Charter
+        <h1 className="mt-2">
+          Your workspace, <span className="italic text-[var(--ink-3)]">signing key and hiring charter.</span>
         </h1>
       </div>
 
       {msg && (
-        <div className="rounded-xl border border-[var(--low)]/40 bg-[var(--low)]/10 px-4 py-2.5 text-xs font-mono text-[var(--low)]">
+        <div className="xl:col-span-2 rounded-xl border border-[var(--low)]/40 bg-[var(--low)]/10 px-4 py-2.5 text-sm text-[var(--low)]">
           {msg}
         </div>
       )}
 
+      <div className="flex flex-col gap-6 min-w-0">
       {/* Workspace & Domain Verification Path */}
       <Panel title="Workspace & 3-Step Domain Verification" note={`Status: ${ws.domain_status.toUpperCase()}`}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
@@ -186,8 +187,19 @@ export function SettingsPage() {
         </form>
       </Panel>
 
+      {/* Fixed Data Policy (Read-only) */}
+      <Panel title="Data Retention Policy (Fixed)" note="Cannot be extended">
+        <p className="text-sm text-[var(--ink-2)]">
+          All personal candidate data is deleted cleanly <strong>30 days after case closure</strong>{' '}
+          (or 24 hours upon withdrawal). Full Aadhaar numbers are automatically masked in memory
+          before saving. Only anonymous counts, redacted audit records, and non-PII signature seals
+          remain.
+        </p>
+      </Panel>
+      </div>
+
       {/* Charter Editor + Live Preview */}
-      <Panel title="Public Hiring Charter" note="Linked on every invite">
+      <Panel title="Public Hiring Charter" note="Linked on every invite" className="xl:sticky xl:top-6">
         <textarea
           rows={3}
           value={charterSummary || ws.charter?.summary || ''}
@@ -204,15 +216,7 @@ export function SettingsPage() {
         />
       </Panel>
 
-      {/* Fixed Data Policy (Read-only) */}
-      <Panel title="Data Retention Policy (Fixed)" note="Cannot be extended">
-        <p className="text-sm text-[var(--ink-2)]">
-          All personal candidate data is deleted cleanly <strong>30 days after case closure</strong>{' '}
-          (or 24 hours upon withdrawal). Full Aadhaar numbers are automatically masked in memory
-          before saving. Only anonymous counts, redacted audit records, and non-PII signature seals
-          remain.
-        </p>
-      </Panel>
+
     </div>
   )
 }

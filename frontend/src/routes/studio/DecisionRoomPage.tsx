@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { humanize } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Eye, Lock } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
@@ -135,13 +136,13 @@ export function DecisionRoomPage() {
           <FourPearlRow proofState={d.case.proof_state} />
           <Link
             to={`/studio/cases/${encodeURIComponent(d.case.id)}/offer`}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)]"
+            className="aph-btn"
           >
             Offer Composer →
           </Link>
           <Link
             to={`/studio/cases/${encodeURIComponent(d.case.id)}/day-one`}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)]"
+            className="aph-btn"
           >
             Day One Gate →
           </Link>
@@ -208,7 +209,7 @@ export function DecisionRoomPage() {
                 type="button"
                 disabled={revealMut.isPending}
                 onClick={() => revealMut.mutate()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                className="aph-btn primary"
               >
                 <Eye className="w-3.5 h-3.5" /> Reveal All Seals Together
               </button>
@@ -231,7 +232,7 @@ export function DecisionRoomPage() {
       <Panel title="Human Decision" note="Aphrodite stores a snapshot of the Ledger & revealed ratings">
         {d.decision ? (
           <div className="rounded-xl border border-[var(--seam)]/50 bg-[var(--seam)]/10 p-4 text-sm text-[var(--ink)]">
-            Decision: <strong className="uppercase">{d.decision.outcome}</strong> — {d.decision.reason}{' '}
+            Decision: <strong>{humanize(d.decision.outcome)}</strong> — {d.decision.reason}{' '}
             <span className="font-mono text-xs text-[var(--ink-3)]">
               ({d.decision.decided_by})
             </span>
@@ -243,7 +244,7 @@ export function DecisionRoomPage() {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Write the evidence-backed hiring decision rationale…"
-              className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 text-xs text-[var(--ink)]"
+              className="w-full p-3.5 text-[14px]"
             />
             {decMut.isError && <p className="text-xs text-[var(--high)]">{decMut.error.message}</p>}
             <div className="flex flex-wrap gap-3">
@@ -251,7 +252,7 @@ export function DecisionRoomPage() {
                 type="button"
                 disabled={d.case.hire_blocked || reason.trim().length < 4 || decMut.isPending}
                 onClick={() => decMut.mutate('hire')}
-                className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+                className="aph-btn primary"
               >
                 Hire
               </button>
@@ -259,7 +260,7 @@ export function DecisionRoomPage() {
                 type="button"
                 disabled={reason.trim().length < 4 || decMut.isPending}
                 onClick={() => decMut.mutate('hold')}
-                className="px-4 py-2 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)] disabled:opacity-40"
+                className="aph-btn"
               >
                 Hold
               </button>

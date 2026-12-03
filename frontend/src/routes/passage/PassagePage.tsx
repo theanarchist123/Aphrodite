@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { humanize } from '@/lib/format'
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { FourPearlRow, ProofGlyph } from '@/components/studio/ProofGlyph'
@@ -99,7 +100,7 @@ export function PassagePage() {
           <FourPearlRow proofState={c.proof_state} />
           <Link
             to={`/p/${encodeURIComponent(token)}/room`}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+            className="aph-btn primary"
           >
             Enter Proof Room <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -176,7 +177,7 @@ export function PassagePage() {
                   <div>
                     <div className="text-sm text-[var(--ink)]">{ev.label}</div>
                     <div className="text-[11px] font-mono text-[var(--ink-3)]">
-                      {ev.proof.toUpperCase()} · {ev.kind}
+                      {humanize(ev.proof).replace(/^./, (m) => m.toUpperCase())} · {humanize(ev.kind)}
                       {(ev.flagged || ev.needs_retry) && ' · Clarification or clearer retry advised'}
                     </div>
                   </div>

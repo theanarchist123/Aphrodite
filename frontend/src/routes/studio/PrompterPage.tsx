@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { humanize } from '@/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Lock, Upload } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
@@ -129,7 +130,7 @@ export function PrompterPage() {
           <FourPearlRow proofState={interview.proof_state} />
           <Link
             to={`/studio/cases/${encodeURIComponent(interview.case_id)}`}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)]"
+            className="aph-btn"
           >
             Case Ledger
           </Link>
@@ -181,7 +182,7 @@ export function PrompterPage() {
                   key={c.id}
                   className="rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] p-4"
                 >
-                  <div className="font-mono text-[10px] uppercase text-[var(--ink-3)]">{c.type}</div>
+                  <div className="text-[11px] text-[var(--ink-3)]">{humanize(c.type)}</div>
                   <div className="text-sm font-medium text-[var(--ink)] mt-1">{c.text}</div>
                 </div>
               ))}
@@ -192,7 +193,7 @@ export function PrompterPage() {
                     setTab('during')
                     setRunning(true)
                   }}
-                  className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                  className="aph-btn primary"
                 >
                   Begin Live Interview →
                 </button>
@@ -227,7 +228,7 @@ export function PrompterPage() {
                             className={`text-left rounded-xl border p-3 text-xs transition ${
                               active
                                 ? 'border-[var(--seam)] bg-[var(--seam)]/15 text-[var(--ink)]'
-                                : 'border-[var(--line)] bg-[var(--bg-deep)] text-[var(--ink-2)] hover:border-[var(--accent)]'
+                                : 'border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink-2)] hover:border-[var(--accent)]'
                             }`}
                           >
                             <div className="font-mono text-[10px] uppercase text-[var(--seam)] mb-1">
@@ -249,7 +250,7 @@ export function PrompterPage() {
                   setRunning(false)
                   setTab('after')
                 }}
-                className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                className="aph-btn primary"
               >
                 Finish & Seal Rating →
               </button>
@@ -325,13 +326,13 @@ export function PrompterPage() {
                   value={ratingNotes}
                   onChange={(e) => setRatingNotes(e.target.value)}
                   placeholder="Evidence-backed observations from the Depth Ladder…"
-                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 text-xs text-[var(--ink)]"
+                  className="w-full p-3.5 text-[14px]"
                 />
                 <button
                   type="button"
                   disabled={rateMut.isPending}
                   onClick={() => rateMut.mutate()}
-                  className="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+                  className="self-start aph-btn primary"
                 >
                   <Lock className="w-3.5 h-3.5" /> Press & Seal Rating
                 </button>

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { CharterScroll } from '@/components/studio/CharterScroll'
 import { PressedSeal } from '@/components/studio/PressedSeal'
+import { ThemeProvider } from '@/lib/theme'
 import { RecipeGlyph } from '@/components/studio/RecipeGlyph'
 import { SAMPLE_ROLES, SAMPLE_SEAL_RESULTS, SAMPLE_WORKSPACE } from '@/mocks/master-fixtures'
 import { SealCheckPage } from '@/routes/public/SealCheckPage'
@@ -36,6 +37,7 @@ describe('Master Plan P1 Roles, Seals & Invites UI', () => {
 
   it('renders RecipeGlyph, CharterScroll retention ruler, and SealCheck never-pay warning', () => {
     render(
+      <ThemeProvider>
       <MemoryRouter>
         <div>
           <RecipeGlyph steps={SAMPLE_ROLES[0]!.recipe.steps} />
@@ -46,7 +48,8 @@ describe('Master Plan P1 Roles, Seals & Invites UI', () => {
           />
           <SealCheckPage />
         </div>
-      </MemoryRouter>,
+      </MemoryRouter>
+      </ThemeProvider>,
     )
 
     expect(screen.getByLabelText('Proof recipe strength glyph')).toBeInTheDocument()

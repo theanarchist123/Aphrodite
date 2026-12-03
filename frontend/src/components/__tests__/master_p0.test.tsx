@@ -45,9 +45,10 @@ describe('Master Plan P0 Foundations UI', () => {
       </ThemeProvider>,
     )
 
-    expect(screen.getByText('Hire the person you interviewed.')).toBeInTheDocument()
-    expect(screen.getByText('Try the sample workspace')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Hire the persons*you interviewed./)
+    expect(screen.getByText('Explore the live demo')).toBeInTheDocument()
     expect(screen.getAllByText('Verify an invitation').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Open Detection Lab →')).toBeInTheDocument()
+    expect(screen.getAllByText('Detection Lab').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Presence').length).toBeGreaterThanOrEqual(1)
   })
 })

@@ -68,7 +68,7 @@ export function OfferComposerPage() {
         </div>
         <Link
           to={`/studio/cases/${encodeURIComponent(id)}/decide`}
-          className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)]"
+          className="aph-btn"
         >
           ← Decision Room
         </Link>
@@ -86,7 +86,7 @@ export function OfferComposerPage() {
                     value={offer ? offer.compensation : compensation}
                     disabled={Boolean(offer)}
                     onChange={(e) => setCompensation(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] text-[var(--ink)]"
+                    className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink)]"
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-mono text-[var(--ink-3)]">
@@ -96,7 +96,7 @@ export function OfferComposerPage() {
                     value={offer ? offer.joining_date : joiningDate}
                     disabled={Boolean(offer)}
                     onChange={(e) => setJoiningDate(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] text-[var(--ink)]"
+                    className="px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-[var(--ink)]"
                   />
                 </label>
               </div>
@@ -109,7 +109,7 @@ export function OfferComposerPage() {
                   onChange={(e) =>
                     offer ? setTamperCheck(e.target.value) : setBodyText(e.target.value)
                   }
-                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] p-3 text-sm font-serif text-[var(--ink)]"
+                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--panel-2)] p-3 text-sm font-serif text-[var(--ink)]"
                 />
               </label>
 
@@ -120,7 +120,7 @@ export function OfferComposerPage() {
                   type="button"
                   disabled={signMut.isPending || isSample}
                   onClick={() => signMut.mutate()}
-                  className="self-start inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+                  className="self-start aph-btn primary"
                 >
                   <FileSignature className="w-4 h-4" /> Sign & Press Seal
                 </button>

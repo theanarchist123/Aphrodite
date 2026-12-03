@@ -110,13 +110,18 @@ export function InviteLandingPage() {
           <div className="text-sm font-medium text-[var(--ink)]">
             What we&apos;ll ask of you (~{d.burden_minutes} minutes self-serve)
           </div>
-          <ol className="flex flex-col gap-2.5 text-sm text-[var(--ink-2)] list-decimal pl-5">
-            {blocks.map((blk) => (
-              <li key={blk.id}>
-                <span className="text-[var(--ink)]">{blk.label}</span>{' '}
-                <span className="font-mono text-xs text-[var(--ink-3)]">
-                  (~{blk.minutes} min · {blk.proof})
+          <ol className="flex flex-col gap-2">
+            {blocks.map((blk, i) => (
+              <li
+                key={blk.id}
+                className="group flex items-center gap-4 rounded-2xl border border-[var(--line)] bg-[var(--panel-2)] px-4 py-3 hover:border-[var(--line-2)] hover:bg-[var(--panel)] hover:-translate-y-px transition"
+              >
+                <span className="h-8 w-8 shrink-0 rounded-full bg-[var(--panel)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink-2)] inline-flex items-center justify-center">
+                  {i + 1}
                 </span>
+                <span className="min-w-0 flex-1 text-[14px] text-[var(--ink)]">{blk.label}</span>
+                <span className="aph-chip capitalize">{blk.proof}</span>
+                <span className="text-[12.5px] text-[var(--ink-3)] w-14 text-right">~{blk.minutes} min</span>
               </li>
             ))}
           </ol>

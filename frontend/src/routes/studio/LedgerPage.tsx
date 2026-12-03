@@ -10,6 +10,7 @@ import {
   type StudioCaseDetailResponse,
 } from '@/lib/studio-api'
 import type { ProofKind } from '@/lib/studio-types'
+import { humanize } from '@/lib/format'
 import { SAMPLE_CASES, SAMPLE_DOUBTS } from '@/mocks/master-fixtures'
 
 const PILLARS: Array<{ kind: ProofKind; title: string; subtitle: string }> = [
@@ -122,13 +123,13 @@ export function LedgerPage() {
           <FourPearlRow proofState={c.proof_state} />
           <Link
             to={`/studio/cases/${encodeURIComponent(c.id)}/claims`}
-            className="px-3 py-1.5 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)] hover:border-[var(--accent)]"
+            className="aph-btn"
           >
             Claim Map
           </Link>
           <Link
             to={`/studio/cases/${encodeURIComponent(c.id)}/decide`}
-            className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium"
+            className="aph-btn primary"
           >
             Decision Room →
           </Link>
@@ -154,9 +155,7 @@ export function LedgerPage() {
 
       {/* Signature Visual: The Four Pillars */}
       <section aria-label="The Four Pillars">
-        <h2 className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)] mb-3">
-          The Four Pillars
-        </h2>
+        <h2 className="font-serif text-[28px] mb-4">The Four Pillars</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {PILLARS.map((pillar) => {
             const pState = c.proof_state[pillar.kind] ?? 'open'
@@ -168,14 +167,14 @@ export function LedgerPage() {
             return (
               <div
                 key={pillar.kind}
-                className="rounded-2xl border p-4 flex flex-col justify-between gap-4 relative overflow-hidden"
+                className="aph-lift rounded-[22px] border p-5 flex flex-col justify-between gap-5 relative overflow-hidden shadow-[var(--shadow-md)] min-h-[300px]"
                 style={{
                   borderColor: hasKintsugi
                     ? 'var(--seam)'
                     : hasCrack
                       ? 'var(--proof-doubt)'
                       : 'var(--line)',
-                  background: 'var(--bg-soft)',
+                  background: 'var(--panel)',
                 }}
               >
                 {hasKintsugi && (
@@ -190,20 +189,18 @@ export function LedgerPage() {
                 )}
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-lg text-[var(--ink)]">{pillar.title}</span>
-                    <ProofGlyph state={pState} size={22} title={pillar.title} />
+                    <span className="font-serif text-[30px] leading-none text-[var(--ink)]">{pillar.title}</span>
+                    <ProofGlyph state={pState} size={28} title={pillar.title} />
                   </div>
-                  <p className="text-xs text-[var(--ink-3)] mt-1">{pillar.subtitle}</p>
-                  <div className="text-[11px] font-mono uppercase mt-2 text-[var(--ink-2)]">
-                    State: {pState.replace('_', ' ')}
-                  </div>
+                  <p className="text-[12.5px] text-[var(--ink-3)] mt-2">{pillar.subtitle}</p>
+                  <span className="aph-chip mt-3">{humanize(pState).replace(/^./, (m) => m.toUpperCase())}</span>
                 </div>
 
                 {/* Stones filling the pillar */}
                 <div className="flex flex-col gap-2">
                   {stones.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-[var(--line)] px-3 py-4 text-center text-[11px] font-mono text-[var(--ink-3)]">
-                      Awaiting stone
+                    <div className="rounded-xl border border-dashed border-[var(--line-2)] px-3 py-5 text-center text-[12px] text-[var(--ink-3)]">
+                      No evidence yet
                     </div>
                   ) : (
                     stones.map((st) => {
@@ -213,7 +210,7 @@ export function LedgerPage() {
                         <Link
                           key={st.id}
                           to={`/studio/cases/${encodeURIComponent(c.id)}/exhibits/${encodeURIComponent(st.id)}`}
-                          className="rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] px-3 py-2 text-xs hover:border-[var(--accent)] transition"
+                          className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2.5 text-xs hover:border-[var(--accent)] hover:-translate-y-0.5 transition"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="font-medium text-[var(--ink)] truncate">{st.label}</div>
@@ -223,9 +220,7 @@ export function LedgerPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] font-mono text-[var(--ink-3)]">
-                            {st.kind}
-                          </div>
+                          <div className="text-[11px] text-[var(--ink-3)]">{humanize(st.kind)}</div>
                         </Link>
                       )
                     })
@@ -233,9 +228,9 @@ export function LedgerPage() {
                   {pillarDoubts.map((db) => (
                     <div
                       key={db.id}
-                      className="rounded-lg border border-[var(--med)]/35 bg-[var(--med)]/10 px-2.5 py-1.5 text-[11px] text-[var(--ink-2)]"
+                      className={`rounded-xl border px-3 py-2 text-[12px] leading-snug text-[var(--ink-2)] ${db.status.toLowerCase() === 'resolved' ? 'border-[color-mix(in_srgb,var(--seam)_45%,transparent)] bg-[color-mix(in_srgb,var(--seam)_8%,transparent)]' : 'border-[color-mix(in_srgb,var(--med)_40%,transparent)] bg-[color-mix(in_srgb,var(--med)_8%,transparent)]'}`}
                     >
-                      {db.status.toLowerCase() === 'resolved' ? 'Kintsugi resolved: ' : 'Doubt: '}
+                      <span className="font-medium text-[var(--ink)]">{db.status.toLowerCase() === 'resolved' ? 'Healed in gold · ' : 'Open doubt · '}</span>
                       {db.reason}
                     </div>
                   ))}
@@ -244,9 +239,9 @@ export function LedgerPage() {
                 <button
                   type="button"
                   onClick={() => setWaiveTarget(pillar.kind)}
-                  className="text-left text-[11px] font-mono text-[var(--ink-3)] hover:text-[var(--ink)] underline"
+                  className="aph-link self-start text-[12px] !text-[var(--ink-3)] hover:!text-[var(--ink)]"
                 >
-                  Record reasoned waiver
+                  Waive with a reason
                 </button>
               </div>
             )
@@ -266,20 +261,20 @@ export function LedgerPage() {
               value={waiveReason}
               onChange={(e) => setWaiveReason(e.target.value)}
               placeholder="Explain accommodation or verified in-person check…"
-              className="flex-1 min-w-64 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] text-xs text-[var(--ink)]"
+              className="flex-1 min-w-64 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs text-[var(--ink)]"
             />
             <button
               type="button"
               disabled={waiveReason.trim().length < 4 || waiveMut.isPending}
               onClick={() => waiveMut.mutate()}
-              className="px-4 py-2 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-40"
+              className="aph-btn primary"
             >
               Confirm Waiver
             </button>
             <button
               type="button"
               onClick={() => setWaiveTarget(null)}
-              className="px-3 py-2 rounded-lg border border-[var(--line)] text-xs text-[var(--ink-2)]"
+              className="aph-btn"
             >
               Cancel
             </button>
@@ -298,7 +293,7 @@ export function LedgerPage() {
                 {evidence.map((ev, idx) => (
                   <li
                     key={ev.id}
-                    className="flex items-center justify-between gap-4 rounded-xl border border-[var(--line)] px-4 py-3 bg-[var(--bg-deep)]"
+                    className="flex items-center justify-between gap-4 rounded-xl border border-[var(--line)] px-4 py-3 bg-[var(--panel-2)]"
                   >
                     <div>
                       <div className="text-xs font-mono text-[var(--ink-3)]">
@@ -333,7 +328,7 @@ export function LedgerPage() {
                   return (
                     <li
                       key={cmp.id}
-                      className="rounded-lg border border-[var(--line)] bg-[var(--bg-deep)] px-3 py-2"
+                      className="rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2"
                     >
                       <div className="flex items-center justify-between gap-2 font-mono">
                         <span className="uppercase text-[var(--ink)]">{cmp.modality}</span>
@@ -369,7 +364,7 @@ export function LedgerPage() {
                 <div className="flex items-center gap-2">
                   <FileCheck2 className="w-4 h-4 text-[var(--seam)]" />
                   <span>
-                    {idDoc.type.toUpperCase()} masked (•••• {idDoc.last4}) · {idDoc.mask_method}
+                    {idDoc.type === "pan" ? "PAN" : "Aadhaar"} masked (•••• {idDoc.last4}) · {humanize(idDoc.mask_method)}
                   </span>
                 </div>
               ) : (
@@ -388,7 +383,7 @@ export function LedgerPage() {
             <ul className="flex flex-col gap-2 text-xs">
               {auditLog.slice(0, 8).map((a) => (
                 <li key={a.id} className="border-b border-[var(--line)] pb-1.5 last:border-none">
-                  <div className="font-mono text-[var(--ink)]">{a.action}</div>
+                  <div className="font-medium text-[var(--ink)]">{humanize(a.action)}</div>
                   <div className="text-[11px] text-[var(--ink-3)]">
                     {a.actor} · {new Date(a.at).toLocaleString()}
                   </div>

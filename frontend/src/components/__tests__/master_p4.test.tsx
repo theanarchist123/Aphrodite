@@ -23,11 +23,11 @@ describe('Master Plan P4 Doubts & Challenge Room UI', () => {
       '/studio/doubts',
     )
 
-    expect(await screen.findByText('Arjun Menon (CASE-0102)')).toBeInTheDocument()
-    expect(screen.getByLabelText('Resolution Path stations')).toBeInTheDocument()
+    expect((await screen.findAllByText('Arjun Menon')).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByLabelText('Resolution path')).toBeInTheDocument()
     expect(screen.getByText(/were dismissed/i)).toBeInTheDocument()
     fireEvent.click(screen.getByText('Devon Verma'))
-    expect(await screen.findByText('Devon Verma (CASE-0106)')).toBeInTheDocument()
+    expect(await screen.findByText(/CASE-0106 · Security Analyst/)).toBeInTheDocument()
   })
 
   it('renders Challenge Room Three Doors cleanly with no accusatory language', async () => {
@@ -39,11 +39,11 @@ describe('Master Plan P4 Doubts & Challenge Room UI', () => {
     )
 
     expect(await screen.findByText('Three Doors to Clarify')).toBeInTheDocument()
-    expect(screen.getByText('Door 1 · Record again')).toBeInTheDocument()
-    expect(screen.getByText('Door 2 · Quick live call')).toBeInTheDocument()
-    expect(screen.getByText('Door 3 · Ask human review')).toBeInTheDocument()
+    expect(screen.getByText('Record again')).toBeInTheDocument()
+    expect(screen.getByText('Quick live call')).toBeInTheDocument()
+    expect(screen.getByText('Explain in writing')).toBeInTheDocument()
     expect(screen.queryByText(/\bfraud\b/i)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText('Door 1 · Record again'))
+    fireEvent.click(screen.getByText('Record again'))
     expect(screen.getByText(/Attach calmer clip/i)).toBeInTheDocument()
   })
 })

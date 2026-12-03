@@ -82,7 +82,7 @@ export function OfferViewPage() {
               type="button"
               disabled={accMut.isPending || isSample}
               onClick={() => accMut.mutate()}
-              className="self-start px-5 py-2.5 rounded-lg bg-[var(--ink)] text-[var(--bg-deep)] text-xs font-medium disabled:opacity-50"
+              className="self-start aph-btn primary"
             >
               {accMut.isPending ? 'Recording acceptance…' : 'Accept Signed Offer'}
             </button>

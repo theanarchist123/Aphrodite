@@ -123,7 +123,7 @@ export function YourDataPage() {
             {!isSample && (
               <a
                 href={`/api/p/${encodeURIComponent(token)}/data/export.zip`}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--line)] text-xs text-[var(--ink)]"
+                className="aph-btn"
               >
                 <Download className="w-3.5 h-3.5" /> Export All Data (ZIP)
               </a>

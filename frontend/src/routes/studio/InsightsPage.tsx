@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { CountUp, GrowBar } from '@/components/ui/Motion'
+import { Segmented } from '@/components/ui/Segmented'
+import { humanize } from '@/lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import { Panel } from '@/components/ui/Panel'
@@ -86,29 +89,17 @@ export function InsightsPage() {
     <div className="wrap py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)]">
-            Studio Insights · Calibration & Fairness
-          </p>
-          <h1 className="font-display text-3xl text-[var(--ink)]">
-            Funnel Health & Sensor Report Card
+          <div className="eyebrow">Insights</div>
+          <h1 className="mt-2">
+            How hiring is going, <span className="italic text-[var(--ink-3)]">and how far to trust the sensors.</span>
           </h1>
         </div>
-        <div className="flex gap-2">
-          {[30, 90, 180].map((win) => (
-            <button
-              key={win}
-              type="button"
-              onClick={() => setDays(win)}
-              className={`px-3 py-1 rounded-full text-xs font-mono border ${
-                days === win
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]'
-                  : 'border-[var(--line)] text-[var(--ink-3)]'
-              }`}
-            >
-              {win}d
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Time window"
+          value={days}
+          onChange={setDays}
+          options={[30, 90, 180].map((w) => ({ value: w, label: `${w} days` }))}
+        />
       </div>
 
       {/* Stat Tiles */}
@@ -119,12 +110,9 @@ export function InsightsPage() {
           { label: 'Doubts Open', val: d.tiles.doubts_open },
           { label: 'Doubts Resolved (30d)', val: d.tiles.doubts_resolved_30d },
         ].map((t) => (
-          <div
-            key={t.label}
-            className="rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] p-4"
-          >
-            <div className="text-[11px] font-mono uppercase text-[var(--ink-3)]">{t.label}</div>
-            <div className="font-display text-3xl text-[var(--ink)] mt-1">{t.val}</div>
+          <div key={t.label} className="aph-panel aph-lift !p-5">
+            <div className="text-[12.5px] text-[var(--ink-2)]">{t.label}</div>
+            <CountUp value={t.val} className="mt-3 block font-serif text-[48px] leading-none" />
           </div>
         ))}
       </div>
@@ -134,18 +122,15 @@ export function InsightsPage() {
         <div className="flex flex-col gap-2.5">
           {d.delta_funnel.map((st) => (
             <div key={st.stage} className="grid grid-cols-12 items-center gap-3 text-xs">
-              <span className="col-span-3 font-mono text-[var(--ink)]">{st.stage}</span>
-              <div className="col-span-7 h-4 rounded-full bg-[var(--bg-deep)] overflow-hidden">
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `${Math.max(4, st.pct_of_invited)}%`,
-                    background: 'linear-gradient(90deg, var(--accent), var(--seam))',
-                  }}
+              <span className="col-span-3 text-[13.5px] font-medium text-[var(--ink)]">{st.stage}</span>
+              <div className="col-span-7 h-3.5 rounded-full bg-[var(--panel-3)] overflow-hidden">
+                <GrowBar
+                  pct={Math.max(4, st.pct_of_invited)}
+                  className="h-full rounded-full bg-[linear-gradient(90deg,var(--accent),var(--accent-2))]"
                 />
               </div>
-              <span className="col-span-2 text-right font-mono text-[var(--ink-2)]">
-                {st.count} ({st.pct_of_invited}%)
+              <span className="col-span-2 text-right text-[13px] text-[var(--ink-2)]">
+                <span className="font-medium text-[var(--ink)]">{st.count}</span> · {st.pct_of_invited}%
               </span>
             </div>
           ))}
@@ -164,16 +149,14 @@ export function InsightsPage() {
             d.sensor_report_card.map((s) => (
               <div
                 key={s.sensor}
-                className={`rounded-xl border p-4 flex flex-col gap-2 ${
+                className={`aph-lift rounded-2xl border p-5 flex flex-col gap-3 ${
                   s.false_alarm_warning
-                    ? 'border-[var(--med)]/55 bg-[var(--med)]/10'
-                    : 'border-[var(--line)] bg-[var(--bg-soft)]'
+                    ? 'border-[color-mix(in_srgb,var(--med)_45%,transparent)] bg-[color-mix(in_srgb,var(--med)_7%,var(--panel))]'
+                    : 'border-[var(--line)] bg-[var(--panel)]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs uppercase text-[var(--ink)]">
-                    {s.sensor.replace(/_/g, ' ')}
-                  </span>
+                  <span className="font-serif text-[24px] leading-none">{humanize(s.sensor)}</span>
                   {s.false_alarm_warning ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--med)]">
                       <AlertTriangle className="w-3.5 h-3.5" /> High false alarms (&gt;40% dismissed)
@@ -184,9 +167,20 @@ export function InsightsPage() {
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-[var(--ink-2)]">
-                  Dismissal rate: <strong>{Math.round(s.dismissal_rate * 100)}%</strong> ·{' '}
-                  {s.resolved} resolved · {s.dismissed} dismissed · {s.unresolved} unresolved
+                <div>
+                  <div className="flex items-baseline justify-between text-[12.5px] text-[var(--ink-2)]">
+                    <span>Dismissed by reviewers</span>
+                    <span className="font-medium text-[var(--ink)]">{Math.round(s.dismissal_rate * 100)}%</span>
+                  </div>
+                  <div className="mt-2 h-2 rounded-full bg-[var(--panel-3)] overflow-hidden">
+                    <GrowBar
+                      pct={Math.max(3, Math.round(s.dismissal_rate * 100))}
+                      className={`h-full rounded-full ${s.false_alarm_warning ? 'bg-[var(--med)]' : 'bg-[var(--low)]'}`}
+                    />
+                  </div>
+                  <div className="mt-2 text-[12px] text-[var(--ink-3)]">
+                    {s.resolved} resolved · {s.dismissed} dismissed · {s.unresolved} unresolved
+                  </div>
                 </div>
               </div>
             ))

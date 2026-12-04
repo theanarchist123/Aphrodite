@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useId } from 'react'
 
 /** Pill tabs with a sliding highlight. */
-export function Segmented<T extends string>({
+export function Segmented<T extends string | number>({
   options,
   value,
   onChange,
@@ -24,7 +24,7 @@ export function Segmented<T extends string>({
         const on = o.value === value
         return (
           <button
-            key={o.value}
+            key={String(o.value)}
             type="button"
             role="tab"
             aria-selected={on}

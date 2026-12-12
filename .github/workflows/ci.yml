@@ -109,3 +109,54 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: false
+
+  # Continuous deployment: runs only on pushes to main, and only after every job above passed.
+  # It triggers the hosts' deploy hooks, so a red check never reaches production.
+  # Secrets and variables are set in GitHub: Settings > Secrets and variables > Actions.
+  deploy:
+    name: Deploy (only after checks pass)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    environment: production
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+      API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+    steps:
+      - name: Deploy backend to Render
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK_URL is not set. Skipping the backend deploy."
+          else
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+            echo "Backend deploy triggered on Render."
+          fi
+
+      - name: Deploy frontend to Vercel
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::VERCEL_DEPLOY_HOOK_URL is not set. Skipping the frontend deploy."
+          else
+            curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
+            echo "Frontend deploy triggered on Vercel."
+          fi
+
+      # Free Render instances sleep and a new deploy takes a few minutes, so keep trying for a while.
+      - name: Check the backend is healthy
+        run: |
+          if [ -z "$API_HEALTH_URL" ] || [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::API_HEALTH_URL is not set. Skipping the health check."
+            exit 0
+          fi
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 30 "$API_HEALTH_URL" | grep -q '"status":"ok"'; then
+              echo "Backend is healthy."
+              exit 0
+            fi
+            echo "Waiting for the backend ($i/20)..."
+            sleep 20
+          done
+          echo "::error::The backend did not become healthy in time."
+          exit 1

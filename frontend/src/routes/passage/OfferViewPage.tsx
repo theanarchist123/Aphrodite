@@ -24,7 +24,7 @@ export function OfferViewPage() {
             body_text:
               'We are delighted to offer you the Backend Engineer role at Northwind Labs. Acceptance seals your Day One Capsule schedule cleanly.',
             accepted_at: null,
-            seal: SAMPLE_SEAL_RESULTS['NW7K-4QPM-2XRA']!,
+            seal: { ...SAMPLE_SEAL_RESULTS['NW7K-4QPM-2XRA']!, candidate_initials: 'A.M.' },
           },
         }
       }
@@ -53,7 +53,7 @@ export function OfferViewPage() {
         <p className="text-sm text-[var(--ink-2)]">
           No signed offer has been published on your case yet. Check back on your{' '}
           <Link to={`/p/${encodeURIComponent(token)}/journey`} className="text-[var(--accent)] underline">
-            Path of Pearls
+            Application progress
           </Link>
           .
         </p>

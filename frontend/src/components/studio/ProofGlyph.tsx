@@ -4,7 +4,7 @@ const STATE_LABELS: Record<ProofState, string> = {
   open: 'Open',
   proven: 'Proven',
   in_doubt: 'In doubt',
-  resolved: 'Resolved (kintsugi seam)',
+  resolved: 'Completed after review',
   unresolved: 'Unresolved',
   waived: 'Waived',
 }

@@ -24,12 +24,12 @@ describe('Master Plan P2 Proof Room, Passage & Ledger UI', () => {
       '/p/sample_token/room',
     )
 
-    expect(screen.getByText('Quiet Capture Sanctuary')).toBeInTheDocument()
+    expect(screen.getByText('Verify your identity')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Anchor ID & Selfie/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Continue to Anchor ID →' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue to ID and selfie →' })).toBeInTheDocument()
   })
 
-  it('renders Candidate Passage Path of Pearls with resolved kintsugi pearl', async () => {
+  it('renders Candidate Passage Application progress with resolved kintsugi pearl', async () => {
     wrap(
       <Routes>
         <Route path="/p/:token/journey" element={<PassagePage />} />
@@ -38,7 +38,7 @@ describe('Master Plan P2 Proof Room, Passage & Ledger UI', () => {
     )
 
     expect(await screen.findByText('Arjun Menon')).toBeInTheDocument()
-    expect(screen.getByText('Your Four Proofs')).toBeInTheDocument()
+    expect(screen.getByText('Your verification status')).toBeInTheDocument()
     expect(screen.getByText('Masked Aadhaar (•••• 7164)')).toBeInTheDocument()
   })
 
@@ -51,8 +51,8 @@ describe('Master Plan P2 Proof Room, Passage & Ledger UI', () => {
     )
 
     expect(await screen.findByText('Arjun Menon')).toBeInTheDocument()
-    expect(screen.getByLabelText('The Four Pillars')).toBeInTheDocument()
-    expect(screen.getByText('The Golden Thread')).toBeInTheDocument()
-    expect(screen.getByText(/Healed in gold/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Verification checks')).toBeInTheDocument()
+    expect(screen.getByText('Verification history')).toBeInTheDocument()
+    expect(screen.getByText(/Resolved after review/i)).toBeInTheDocument()
   })
 })

@@ -122,7 +122,7 @@ export function OfferComposerPage() {
                   onClick={() => signMut.mutate()}
                   className="self-start aph-btn primary"
                 >
-                  <FileSignature className="w-4 h-4" /> Sign & Press Seal
+                  <FileSignature className="w-4 h-4" /> Sign offer
                 </button>
               ) : (
                 <div className="flex flex-wrap gap-3">
@@ -165,9 +165,9 @@ export function OfferComposerPage() {
               }}
             />
           ) : (
-            <Panel title="Cryptographic Seal Preview">
+            <Panel title="Offer verification">
               <p className="text-xs text-[var(--ink-2)]">
-                Signing stamps a permanent Ed25519 seal code + SHA-256 document hash so the
+                This offer includes a verification code so the
                 candidate can verify this letter anytime at <code>/seal</code>.
               </p>
             </Panel>

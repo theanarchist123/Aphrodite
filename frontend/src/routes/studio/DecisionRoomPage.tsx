@@ -163,9 +163,9 @@ export function DecisionRoomPage() {
         </div>
       )}
 
-      {/* Signature: The Sealed Reveal */}
+      {/* Signature: Interview feedback */}
       <Panel
-        title="The Sealed Reveal"
+        title="Interview feedback"
         note="Ratings open simultaneously so one voice never anchors the room"
       >
         <div className="flex flex-col gap-4">
@@ -211,7 +211,7 @@ export function DecisionRoomPage() {
                 onClick={() => revealMut.mutate()}
                 className="aph-btn primary"
               >
-                <Eye className="w-3.5 h-3.5" /> Reveal All Seals Together
+                <Eye className="w-3.5 h-3.5" /> Reveal interviewer feedback
               </button>
             </div>
           )}

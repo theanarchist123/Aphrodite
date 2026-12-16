@@ -92,7 +92,7 @@ export function ClaimMapPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)]">
-            Claim Map · Marginalia
+            Résumé review · Experience to discuss
           </p>
           <h1 className="font-display text-3xl text-[var(--ink)]">Résumé Claims & Depth Questions</h1>
         </div>
@@ -149,13 +149,13 @@ export function ClaimMapPage() {
         ))}
       </div>
 
-      {/* Two-Column Marginalia Layout */}
+      {/* Two-Column Experience to discuss Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Clean Résumé Document */}
         <div className="lg:col-span-6 flex flex-col gap-4">
           <Panel
-            title="Candidate Résumé (Untrusted Source Text)"
-            note="Uploaded PDF / DOCX / TXT parsed locally; prompt directives stripped"
+            title="Candidate résumé"
+            note="Review the résumé and choose which experience to discuss"
           >
             {!isSample && (
               <div className="flex flex-wrap items-center gap-3 mb-4 pb-4 border-b border-[var(--line)]">
@@ -228,10 +228,10 @@ export function ClaimMapPage() {
           </Panel>
         </div>
 
-        {/* Right: Marginalia Cards */}
+        {/* Right: Experience to discuss Cards */}
         <div className="lg:col-span-6 flex flex-col gap-3">
           {visibleClaims.length === 0 ? (
-            <Panel title="Marginalia">
+            <Panel title="Experience to discuss">
               <p className="text-sm text-[var(--ink-2)]">
                 No claims extracted yet. Upload a résumé and click Extract Claims.
               </p>

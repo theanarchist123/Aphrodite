@@ -79,7 +79,7 @@ export function YourDataPage() {
           to={`/p/${encodeURIComponent(token)}/journey`}
           className="text-xs text-[var(--accent)] underline"
         >
-          ← Back to Path of Pearls
+          ← Back to Application progress
         </Link>
       </div>
 

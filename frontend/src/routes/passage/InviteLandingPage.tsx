@@ -35,10 +35,10 @@ export function InviteLandingPage() {
             domain: SAMPLE_WORKSPACE.domain,
             domain_status: SAMPLE_WORKSPACE.domain_status,
           },
-          seal: SAMPLE_SEAL_RESULTS['NW7K-4QPM-2XRA']!,
+          seal: { ...SAMPLE_SEAL_RESULTS['NW7K-4QPM-2XRA']!, document_type: 'Signed invitation', candidate_initials: 'A.M.' },
           recipe: SAMPLE_ROLES[0]!.recipe,
           burden_minutes: 14,
-          consent: { recorded: false },
+          consent: { recorded: false, at: undefined },
           safety_notice:
             'Real employers on Aphrodite never ask for money for interviews, training, equipment, or offers.',
         }
@@ -50,7 +50,7 @@ export function InviteLandingPage() {
 
   const [device, setDevice] = useState('laptop_webcam')
   const [connection, setConnection] = useState('broadband')
-  const [consentChecked, setConsentChecked] = useState(true)
+  const [consentChecked, setConsentChecked] = useState(false)
   const [accOpen, setAccOpen] = useState(false)
   const [accReason, setAccReason] = useState('')
   const [accSent, setAccSent] = useState(false)
@@ -137,7 +137,7 @@ export function InviteLandingPage() {
       </Panel>
 
       {/* Consent + Optional Fairness */}
-      <Panel title="Consent Seal">
+      <Panel title="Your consent">
         <div className="flex flex-col gap-4">
           <ConsentSeal
             consent={{
@@ -203,7 +203,7 @@ export function InviteLandingPage() {
             }}
             className="aph-btn primary self-start"
           >
-            {consentMut.isPending ? 'Recording Consent...' : 'Consent & Continue to Passage'}
+            {consentMut.isPending ? 'Recording Consent...' : 'Agree and continue'}
           </button>
         </div>
       </Panel>

@@ -16,8 +16,8 @@ function wrap(ui: React.ReactElement, initialEntry = '/') {
   )
 }
 
-describe('Master Plan P3 Ability UI (Claim Map, Prompter, Exhibit, River)', () => {
-  it('renders Claim Map Marginalia with mandatory AI honesty notice', async () => {
+describe('Master Plan P3 Ability UI (Résumé review, Prompter, Exhibit, River)', () => {
+  it('renders Résumé review Experience to discuss with mandatory AI honesty notice', async () => {
     wrap(
       <Routes>
         <Route path="/studio/cases/:id/claims" element={<ClaimMapPage />} />
@@ -65,5 +65,7 @@ describe('Master Plan P3 Ability UI (Claim Map, Prompter, Exhibit, River)', () =
     expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Table View' }))
     expect(screen.getByText('Candidates Table')).toBeInTheDocument()
+    expect(screen.getByText('Rohan Kulkarni').closest('tr')).toHaveTextContent('interview')
+    expect(screen.queryByText('interview_1')).not.toBeInTheDocument()
   })
 })

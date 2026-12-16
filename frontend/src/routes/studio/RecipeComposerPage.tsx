@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Panel } from '@/components/ui/Panel'
 import { createRole, fetchRecipeTemplates, getRole, updateRole } from '@/lib/studio-api'
+import { SAMPLE_ROLES } from '@/mocks/master-fixtures'
 import type { HiringRole, RecipeBlock, RecipeStep } from '@/lib/studio-types'
 
 const BLOCK_PALETTE: Array<Omit<RecipeBlock, 'id'>> = [
@@ -86,11 +87,7 @@ export function RecipeComposerPage() {
     { id: 'req_1', text: 'Designing resilient APIs & databases' },
     { id: 'req_2', text: 'Clear debugging & testing discipline' },
   ])
-  const [steps, setSteps] = useState<RecipeStep[]>([
-    { id: 'step_room', name: 'Proof Room', blocks: [] },
-    { id: 'step_r1', name: 'Round 1 Technical', blocks: [] },
-    { id: 'step_d1', name: 'Day One', blocks: [] },
-  ])
+  const [steps, setSteps] = useState<RecipeStep[]>(SAMPLE_ROLES[0]!.recipe.steps)
   const [selectedStepIdx, setSelectedStepIdx] = useState(0)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -181,13 +178,13 @@ export function RecipeComposerPage() {
     <div className="wrap py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="eyebrow">Recipe Composer</div>
+          <div className="eyebrow">Verification setup</div>
           <h1 className="text-3xl font-serif text-[var(--ink)] mt-1">
-            {isEdit ? `Edit ${title}` : 'Design Role & Proof Recipe'}
+            {isEdit ? `Edit ${title}` : 'Create a job'}
           </h1>
         </div>
         <Link to="/studio/roles" className="aph-btn">
-          ← Role Atlas
+          ← Jobs
         </Link>
       </div>
 
@@ -244,10 +241,14 @@ export function RecipeComposerPage() {
           </div>
         </Panel>
 
+        <Panel title="Recommended verification" note="Ready to use; customize only if needed">
+          <ul className="space-y-2 text-sm">{steps.flatMap(step => step.blocks).map(block => <li key={block.id} className="flex justify-between gap-3"><span>{block.label}</span><span className="text-[var(--ink-2)]">{block.minutes} min</span></li>)}</ul>
+        </Panel>
+        <details><summary className="aph-btn cursor-pointer self-start mb-4">Customize verification steps</summary>
         {/* Three-Column Composer */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {/* Col 1: Steps rail */}
-          <Panel title="1. Steps Rail" note="Click a step to edit its blocks">
+          <Panel title="Hiring steps" note="Click a step to edit its blocks">
             <div className="flex flex-col gap-2">
               {steps.map((st, idx) => (
                 <div
@@ -292,7 +293,7 @@ export function RecipeComposerPage() {
           </Panel>
 
           {/* Col 2: Proof Blocks Palette */}
-          <Panel title="2. Proof Blocks" note={`Adding to: ${steps[selectedStepIdx]?.name ?? ''}`}>
+          <Panel title="Available checks" note={`Adding to: ${steps[selectedStepIdx]?.name ?? ''}`}>
             <div className="flex flex-col gap-2">
               {BLOCK_PALETTE.map((proto) => (
                 <button
@@ -311,7 +312,7 @@ export function RecipeComposerPage() {
           </Panel>
 
           {/* Col 3: Candidate Preview */}
-          <Panel title="3. Candidate Preview" note="What applicants see before consenting">
+          <Panel title="Candidate preview" note="What applicants see before consenting">
             <div className="rounded-2xl border border-[var(--line-2)] bg-[var(--bg-2)] p-4 flex flex-col gap-3">
               <div className="eyebrow">Signed Invite · {title}</div>
               <div className="text-sm font-medium text-[var(--ink)]">What we'll ask of you</div>
@@ -332,8 +333,9 @@ export function RecipeComposerPage() {
           </Panel>
         </div>
 
+        </details>
         {/* Role Requirements */}
-        <Panel title="Must-Have Requirements" note="Feeds Claim Map & Decision Room">
+        <Panel title="Must-Have Requirements" note="Feeds Résumé review & Decision Room">
           <div className="flex flex-col gap-2">
             {requirements.map((req, idx) => (
               <div key={req.id} className="flex gap-2">
@@ -374,7 +376,7 @@ export function RecipeComposerPage() {
         {/* Signature: The Burden Meter */}
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div className="eyebrow">Signature · Candidate Burden Meter</div>
+            <div className="eyebrow">Estimated candidate time</div>
             <div
               className="font-mono text-xs"
               style={{ color: highBurden ? 'var(--med)' : 'var(--low)' }}
@@ -401,7 +403,7 @@ export function RecipeComposerPage() {
             Cancel
           </Link>
           <button type="submit" disabled={saving} className="aph-btn primary">
-            {saving ? 'Saving...' : isEdit ? 'Save Recipe Changes' : 'Create Role'}
+            {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Create job'}
           </button>
         </div>
       </form>

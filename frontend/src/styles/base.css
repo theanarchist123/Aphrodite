@@ -511,3 +511,10 @@ input[type="radio"] {
     scroll-behavior: auto !important;
   }
 }
+
+/* Operational screens prioritize readable, compact information. */
+.aph-fluid h1 { font: 600 clamp(24px, 2.5vw, 32px)/1.25 var(--sans); letter-spacing: -0.025em; }
+.aph-fluid h2, .aph-fluid h3, .aph-fluid .aph-panel-head h3 { font-family: var(--sans); font-size: 20px; font-weight: 600; }
+.aph-fluid .font-serif { font-family: var(--sans); }
+.aph-fluid .aph-panel { border-radius: 14px; box-shadow: var(--shadow-sm); }
+.aph-fluid .eyebrow { letter-spacing: .04em; }

@@ -13,10 +13,10 @@ const SAMPLE_JOURNEY: PassageJourneyResponse = {
     ref: 'CASE-0102',
     candidate_name: 'Arjun Menon',
     role_title: 'Backend Engineer',
-    stage: 'proof_room',
+    stage: 'decision',
     proof_state: {
-      presence: 'resolved',
-      identity: 'proven',
+      presence: 'proven',
+      identity: 'resolved',
       ability: 'proven',
       handover: 'open',
     },
@@ -66,7 +66,7 @@ export function PassagePage() {
   if (query.isLoading) {
     return (
       <div className="py-12 text-center font-mono text-xs text-[var(--ink-3)]">
-        Loading Path of Pearls…
+        Loading Application progress…
       </div>
     )
   }
@@ -91,7 +91,7 @@ export function PassagePage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)]">
-            The Path of Pearls · {c.ref}
+            The Application progress · {c.ref}
           </p>
           <h1 className="font-display text-3xl text-[var(--ink)]">{c.candidate_name}</h1>
           <p className="text-sm text-[var(--ink-2)]">{c.role_title}</p>
@@ -102,7 +102,7 @@ export function PassagePage() {
             to={`/p/${encodeURIComponent(token)}/room`}
             className="aph-btn primary"
           >
-            Enter Proof Room <ArrowRight className="w-3.5 h-3.5" />
+            Start verification <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>
@@ -132,7 +132,7 @@ export function PassagePage() {
       ))}
 
       {/* Four Proofs as Candidate Pearls */}
-      <Panel title="Your Four Proofs" note="Every recorded step is visible to you too">
+      <Panel title="Your verification status" note="Every recorded step is visible to you too">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {(['presence', 'identity', 'ability', 'handover'] as const).map((p) => {
             const st = c.proof_state[p] ?? 'open'
@@ -155,7 +155,7 @@ export function PassagePage() {
       </Panel>
 
       {/* Recorded evidence timeline */}
-      <Panel title="Recorded Artifacts" note={`${evidence.length} item(s) saved for this case`}>
+      <Panel title="Saved documents and recordings" note={`${evidence.length} item(s) saved for this case`}>
         {evidence.length === 0 ? (
           <p className="text-sm text-[var(--ink-2)]">
             No recordings uploaded yet. Open the Proof Room to submit your masked ID, selfie, and

@@ -29,7 +29,7 @@ describe('Master Plan P0 Foundations UI', () => {
     expect(screen.getByLabelText('Presence: Open')).toBeInTheDocument()
     expect(screen.getByLabelText('Identity: Proven')).toBeInTheDocument()
     expect(screen.getAllByLabelText('Ability: In doubt').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByLabelText('Handover: Resolved (kintsugi seam)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Handover: Completed after review')).toBeInTheDocument()
     expect(screen.getByText('Presence')).toBeInTheDocument()
     expect(screen.getByText('Handover')).toBeInTheDocument()
   })

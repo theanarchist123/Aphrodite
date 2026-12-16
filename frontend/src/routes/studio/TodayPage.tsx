@@ -36,10 +36,10 @@ export function TodayPage() {
               ability: 'open' as const,
               handover: 'open' as const,
             },
-            reason: d.reason,
+            reason: d.type.includes('face') ? 'The interview photo needs comparison with the earlier identity check.' : d.type === 'identity_shared' ? 'A possible match with another application needs your review.' : d.reason,
             deadline: d.challenge?.deadline ?? null,
             action_label: 'Open in Doubt Desk',
-            action_to: '/studio/doubts',
+            action_to: '/studio/doubts?review=' + encodeURIComponent(d.id),
           }
         })
         return {
@@ -88,9 +88,9 @@ export function TodayPage() {
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
 
   const stats = [
-    { label: 'Open doubts', value: docket.filter((d) => d.kind === 'doubt').length, icon: CircleAlert, tone: 'var(--med)' },
+    { label: 'Checks to review', value: docket.filter((d) => d.kind === 'doubt').length, icon: CircleAlert, tone: 'var(--med)' },
     { label: 'Interviews today', value: dial.filter((d) => d.kind === 'interview').length, icon: CalendarClock, tone: 'var(--accent)' },
-    { label: 'Proof Rooms today', value: dial.filter((d) => d.kind === 'proof_room').length, icon: Hourglass, tone: 'var(--low)' },
+    { label: 'Verification sessions', value: dial.filter((d) => d.kind === 'proof_room').length, icon: Hourglass, tone: 'var(--low)' },
     { label: 'Replies to review', value: docket.filter((d) => d.kind === 'challenge_response').length, icon: Gavel, tone: 'var(--seam)' },
   ]
 
@@ -104,13 +104,13 @@ export function TodayPage() {
           </h1>
         </div>
         <Link to="/studio/roles/new" className="aph-btn primary">
-          <Plus size={15} /> New role
+          <Plus size={15} /> Create job
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {stats.map((s) => (
-          <div key={s.label} className="aph-panel aph-lift !p-5">
+          <div key={s.label} className="aph-panel !p-3 sm:!p-5">
             <div className="flex items-center justify-between text-[12.5px] text-[var(--ink-2)]">
               {s.label}
               <span
@@ -120,18 +120,18 @@ export function TodayPage() {
                 <s.icon size={15} />
               </span>
             </div>
-            <div className="mt-3 font-serif text-[44px] leading-none">{s.value}</div>
+            <div className="mt-2 font-serif text-[32px] sm:text-[40px] leading-none">{s.value}</div>
           </div>
         ))}
       </div>
 
-      <DayDial items={dial} />
+
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <section className="lg:col-span-2 grid grid-cols-1 2xl:grid-cols-2 gap-4 content-start items-start">
           <div className="flex items-baseline justify-between 2xl:col-span-2">
-            <h2 className="font-serif text-[28px]">The Docket</h2>
-            <span className="note">One card per candidate · only what needs a person</span>
+            <h2 className="font-serif text-[28px]">Needs your attention</h2>
+            <span className="note">Review a check or open the candidate profile</span>
           </div>
           {query.isLoading ? (
             [0, 1].map((i) => <div key={i} className="aph-skeleton h-40" />)
@@ -204,7 +204,7 @@ export function TodayPage() {
                   <li key={ev.id} className="flex gap-3 rounded-xl p-3 hover:bg-[var(--panel-2)] transition-colors">
                     <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--seam)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--seam)_18%,transparent)]" />
                     <div className="min-w-0">
-                      <div className="text-[13.5px] font-medium">{humanize(ev.action)}</div>
+                      <div className="text-[13.5px] font-medium">{ev.action.includes('resolved') ? 'Check resolved after review' : humanize(ev.action)}</div>
                       <div className="text-[12px] text-[var(--ink-3)] truncate">
                         {ev.target || ev.actor} · {new Date(ev.at).toLocaleDateString()}
                       </div>
@@ -216,6 +216,7 @@ export function TodayPage() {
           </Panel>
         </section>
       </div>
+      <DayDial items={dial} />
     </div>
   )
 }
@@ -236,119 +237,9 @@ function sampleDial(): TodayDialItem[] {
   ]
 }
 
-const DIAL_START = 8
-const DIAL_END = 20
-const KIND_TONE: Record<TodayDialItem['kind'], string> = {
-  interview: 'var(--accent)',
-  proof_room: 'var(--low)',
-  challenge_deadline: 'var(--med)',
-}
-const KIND_LABEL: Record<TodayDialItem['kind'], string> = {
-  interview: 'Interview',
-  proof_room: 'Proof Room',
-  challenge_deadline: 'Deadline',
-}
-
-/** The day as a gentle arc from 08:00 to 20:00, with a live "now" needle. */
 function DayDial({ items }: { items: TodayDialItem[] }) {
-  const W = 1000
-  const H = 170
-  const pad = 40
-  const frac = (iso: string) => {
-    const d = new Date(iso)
-    return Math.min(1, Math.max(0, (d.getHours() + d.getMinutes() / 60 - DIAL_START) / (DIAL_END - DIAL_START)))
-  }
-  const point = (t: number) => {
-    const x = pad + t * (W - pad * 2)
-    const y = H - 30 - Math.sin(Math.PI * t) * (H - 70)
-    return { x, y }
-  }
-  const path = Array.from({ length: 61 }, (_, i) => {
-    const p = point(i / 60)
-    return `${i ? 'L' : 'M'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
-  }).join(' ')
-  const now = new Date()
-  const nowT = Math.min(1, Math.max(0, (now.getHours() + now.getMinutes() / 60 - DIAL_START) / (DIAL_END - DIAL_START)))
-  const nowP = point(nowT)
-
-  return (
-    <Panel className="!pb-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-serif text-[28px]">The Day Dial</h2>
-        <div className="flex items-center gap-4 text-[12px] text-[var(--ink-3)]">
-          {(Object.keys(KIND_LABEL) as TodayDialItem['kind'][]).map((k) => (
-            <span key={k} className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: KIND_TONE[k] }} /> {KIND_LABEL[k]}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="relative mt-2">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto overflow-visible" role="img" aria-label="Today's schedule from 8am to 8pm">
-          <defs>
-            <linearGradient id="dial-done" x1="0" x2="1">
-              <stop offset="0" stopColor="var(--accent)" stopOpacity="0.15" />
-              <stop offset="1" stopColor="var(--accent)" />
-            </linearGradient>
-          </defs>
-          <path d={path} fill="none" stroke="var(--line-2)" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" />
-          <motion.path
-            d={path}
-            fill="none"
-            stroke="url(#dial-done)"
-            strokeWidth="3"
-            strokeLinecap="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: nowT }}
-            transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
-          />
-          {[8, 11, 14, 17, 20].map((h) => {
-            const p = point((h - DIAL_START) / (DIAL_END - DIAL_START))
-            return (
-              <text key={h} x={p.x} y={H - 4} textAnchor="middle" fontSize="12" fill="var(--ink-3)" fontFamily="var(--mono)">
-                {String(h).padStart(2, '0')}:00
-              </text>
-            )
-          })}
-          <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }}>
-            <line x1={nowP.x} y1={nowP.y - 26} x2={nowP.x} y2={nowP.y + 26} stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="3 3" />
-            <text x={nowP.x} y={nowP.y - 32} textAnchor="middle" fontSize="11" fill="var(--ink)" fontFamily="var(--mono)">
-              now
-            </text>
-          </motion.g>
-        </svg>
-        {items.map((item, i) => {
-          const t = frac(item.scheduled_at)
-          const p = point(t)
-          const past = t < nowT
-          return (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.4 + i * 0.12, type: 'spring', stiffness: 300, damping: 18 }}
-              className="absolute -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` }}
-            >
-              <Link
-                to={`/studio/cases/${encodeURIComponent(item.case_id)}`}
-                className="group relative flex flex-col items-center"
-              >
-                <span
-                  className={`block h-4 w-4 rounded-full border-[3px] border-[var(--panel)] shadow-[var(--shadow-md)] transition-transform group-hover:scale-125 ${past ? 'opacity-50' : ''}`}
-                  style={{ background: KIND_TONE[item.kind] }}
-                />
-                <span className="absolute top-6 whitespace-nowrap rounded-lg border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-[11.5px] shadow-[var(--shadow-sm)] opacity-80 group-hover:opacity-100 group-hover:-translate-y-0.5 transition">
-                  <span className="font-mono text-[var(--ink-3)]">
-                    {new Date(item.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>{' '}
-                  {item.label}
-                </span>
-              </Link>
-            </motion.div>
-          )
-        })}
-      </div>
-    </Panel>
-  )
+  return <Panel title="Today's schedule" note="Interviews, verification sessions and deadlines">
+    <ul className="divide-y divide-[var(--line)]">{[...items].sort((a,b) => a.scheduled_at.localeCompare(b.scheduled_at)).map(item => <li key={item.id}><Link to={'/studio/cases/' + encodeURIComponent(item.case_id)} className="flex items-center justify-between gap-4 py-3 text-sm"><span><time className="mr-4 font-medium">{new Date(item.scheduled_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time>{item.label}</span><ArrowRight size={16} /></Link></li>)}</ul>
+    {!items.length && <p className="text-sm text-[var(--ink-2)]">Nothing scheduled today.</p>}
+  </Panel>
 }

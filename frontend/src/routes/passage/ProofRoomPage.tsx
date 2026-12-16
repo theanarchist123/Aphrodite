@@ -397,7 +397,7 @@ export function ProofRoomPage() {
           <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)]">
             Proof Room
           </p>
-          <h1 className="font-display text-3xl text-[var(--ink)]">Quiet Capture Sanctuary</h1>
+          <h1 className="font-display text-3xl text-[var(--ink)]">Verify your identity</h1>
         </div>
         <FourPearlRow proofState={proofState} />
       </div>
@@ -515,7 +515,7 @@ export function ProofRoomPage() {
                   onClick={() => setStep('anchor')}
                   className="aph-btn primary"
                 >
-                  Continue to Anchor ID →
+                  Continue to ID and selfie →
                 </button>
               </div>
             </div>
@@ -526,7 +526,7 @@ export function ProofRoomPage() {
       {/* Step 2: Anchor (Aadhaar Ink Bar + PAN + Selfie) */}
       {step === 'anchor' && (
         <Panel
-          title="Identity Anchor & Ink Bar"
+          title="ID document and selfie"
           note="Unmasked Aadhaar numbers and QR codes never leave RAM or touch disk"
         >
           <div className="flex flex-col gap-6">
@@ -924,7 +924,7 @@ export function ProofRoomPage() {
       {step === 'sealed' && (
         <Panel
           title="Proof Room Sealed"
-          note="Thank you — everything recorded is visible on your Path of Pearls"
+          note="Thank you — everything recorded is visible on your Application progress"
         >
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3 text-sm text-[var(--ink)]">
@@ -937,7 +937,7 @@ export function ProofRoomPage() {
                 to={`/p/${encodeURIComponent(token)}/journey`}
                 className="aph-btn primary"
               >
-                View Your Path of Pearls →
+                View Your Application progress →
               </Link>
             </div>
           </div>

@@ -16,7 +16,7 @@ import { SAMPLE_CASES, SAMPLE_DOUBTS } from '@/mocks/master-fixtures'
 const PILLARS: Array<{ kind: ProofKind; title: string; subtitle: string }> = [
   { kind: 'presence', title: 'Presence', subtitle: 'Live unguessable phrase & head turn' },
   { kind: 'identity', title: 'Identity', subtitle: 'Masked ID anchor matched across stages' },
-  { kind: 'ability', title: 'Ability', subtitle: 'Claim Map, Depth Ladder & work samples' },
+  { kind: 'ability', title: 'Ability', subtitle: 'Résumé review, Depth Ladder & work samples' },
   { kind: 'handover', title: 'Handover', subtitle: 'Day One confirmation gate' },
 ]
 
@@ -125,11 +125,11 @@ export function LedgerPage() {
             to={`/studio/cases/${encodeURIComponent(c.id)}/claims`}
             className="aph-btn"
           >
-            Claim Map
+            Résumé review
           </Link>
           <Link
             to={`/studio/cases/${encodeURIComponent(c.id)}/decide`}
-            className="aph-btn primary"
+            className="aph-btn"
           >
             Decision Room →
           </Link>
@@ -145,7 +145,7 @@ export function LedgerPage() {
             </span>
           </div>
           <Link
-            to="/studio/doubts"
+            to={`/studio/doubts?review=${encodeURIComponent(openDoubts[0]?.id ?? '')}`}
             className="text-xs font-mono text-[var(--seam)] underline"
           >
             Open Doubt Desk →
@@ -153,9 +153,13 @@ export function LedgerPage() {
         </div>
       )}
 
-      {/* Signature Visual: The Four Pillars */}
-      <section aria-label="The Four Pillars">
-        <h2 className="font-serif text-[28px] mb-4">The Four Pillars</h2>
+      <Panel title="Next action" note={c.stage.replaceAll('_', ' ')}>
+        <p className="text-sm text-[var(--ink-2)] mb-3">{openDoubts.length ? 'Review the outstanding identity checks before making a decision.' : c.stage === 'decision' ? 'Review interviewer feedback and record your decision.' : 'Check verification progress and prepare the next hiring step.'}</p>
+        <Link className="aph-btn primary" to={openDoubts.length ? '/studio/doubts?review=' + encodeURIComponent(openDoubts[0]!.id) : c.stage === 'decision' ? '/studio/cases/' + encodeURIComponent(c.id) + '/decide' : c.stage === 'hired' ? '/studio/cases/' + encodeURIComponent(c.id) + '/day-one' : '/studio/roles/' + encodeURIComponent(c.role_id)}>{openDoubts.length ? 'Review check' : c.stage === 'decision' ? 'Review feedback' : c.stage === 'hired' ? 'Check joining progress' : 'View hiring progress'}</Link>
+      </Panel>
+      {/* Signature Visual: Verification checks */}
+      <section aria-label="Verification checks">
+        <h2 className="font-serif text-[28px] mb-4">Verification checks</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {PILLARS.map((pillar) => {
             const pState = c.proof_state[pillar.kind] ?? 'open'
@@ -167,7 +171,7 @@ export function LedgerPage() {
             return (
               <div
                 key={pillar.kind}
-                className="aph-lift rounded-[22px] border p-5 flex flex-col justify-between gap-5 relative overflow-hidden shadow-[var(--shadow-md)] min-h-[300px]"
+                className="aph-lift rounded-[22px] border p-5 flex flex-col justify-between gap-5 relative overflow-hidden shadow-[var(--shadow-md)] min-h-[190px]"
                 style={{
                   borderColor: hasKintsugi
                     ? 'var(--seam)'
@@ -200,7 +204,7 @@ export function LedgerPage() {
                 <div className="flex flex-col gap-2">
                   {stones.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-[var(--line-2)] px-3 py-5 text-center text-[12px] text-[var(--ink-3)]">
-                      No evidence yet
+                      {isSample && ['proven', 'resolved'].includes(pState) ? 'Completed in this demo. Source media is not included.' : 'No evidence yet'}
                     </div>
                   ) : (
                     stones.map((st) => {
@@ -230,7 +234,7 @@ export function LedgerPage() {
                       key={db.id}
                       className={`rounded-xl border px-3 py-2 text-[12px] leading-snug text-[var(--ink-2)] ${db.status.toLowerCase() === 'resolved' ? 'border-[color-mix(in_srgb,var(--seam)_45%,transparent)] bg-[color-mix(in_srgb,var(--seam)_8%,transparent)]' : 'border-[color-mix(in_srgb,var(--med)_40%,transparent)] bg-[color-mix(in_srgb,var(--med)_8%,transparent)]'}`}
                     >
-                      <span className="font-medium text-[var(--ink)]">{db.status.toLowerCase() === 'resolved' ? 'Healed in gold · ' : 'Open doubt · '}</span>
+                      <span className="font-medium text-[var(--ink)]">{db.status.toLowerCase() === 'resolved' ? 'Resolved after review · ' : 'Open doubt · '}</span>
                       {db.reason}
                     </div>
                   ))}
@@ -285,7 +289,7 @@ export function LedgerPage() {
       {/* Golden Thread + Privacy/Audit Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <Panel title="The Golden Thread" note="Ordered evidence stones across rounds">
+          <Panel title="Verification history" note="Documents, recordings and check results">
             {evidence.length === 0 ? (
               <p className="text-sm text-[var(--ink-2)]">No evidence collected yet.</p>
             ) : (
@@ -305,7 +309,7 @@ export function LedgerPage() {
                       to={`/studio/cases/${encodeURIComponent(c.id)}/exhibits/${encodeURIComponent(ev.id)}`}
                       className="text-xs font-mono text-[var(--accent)] hover:underline"
                     >
-                      Inspect Exhibit →
+                      View evidence →
                     </Link>
                   </li>
                 ))}

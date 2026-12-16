@@ -86,7 +86,7 @@ export function HandoverGatePage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Panel title="Left Door · Day One Capsule Anchor" note="Stored face vector from hiring">
+        <Panel title="Previous verification" note="Stored face vector from hiring">
           <div className="py-6 text-center flex flex-col items-center gap-3">
             {gateOutcome?.gate_open ? (
               <DoorOpen className="w-10 h-10 text-[var(--low)]" />
@@ -99,7 +99,7 @@ export function HandoverGatePage() {
           </div>
         </Panel>
 
-        <Panel title="Right Door · Day One Check-In" note="Live check starts the 30-day close clock">
+        <Panel title="Joining-day check" note="Live check starts the 30-day close clock">
           <div className="flex flex-col gap-4">
             <label className="aph-btn self-start cursor-pointer">
               <Upload className="w-4 h-4" />
@@ -134,7 +134,7 @@ export function HandoverGatePage() {
                 }
                 className="aph-btn primary self-start"
               >
-                Open Gate (In-Person Confirmed)
+                Confirm identity in person
               </button>
             </div>
           </div>

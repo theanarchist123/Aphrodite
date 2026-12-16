@@ -4,6 +4,7 @@ import { Layout } from '@/app/Layout'
 import { PassageLayout } from '@/app/PassageLayout'
 import { StudioLayout } from '@/app/StudioLayout'
 import { AnalyzePage } from '@/routes/analyze/AnalyzePage'
+import { CandidatesPage } from '@/routes/studio/CandidatesPage'
 import { LandingPage } from '@/routes/public/LandingPage'
 
 const ReportPage = lazy(() =>
@@ -157,6 +158,7 @@ export const router = createBrowserRouter([
     path: '/studio',
     element: <StudioLayout />,
     children: [
+      { path: 'candidates', element: <CandidatesPage /> },
       {
         index: true,
         element: (

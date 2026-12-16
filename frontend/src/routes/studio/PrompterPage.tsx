@@ -162,7 +162,7 @@ export function PrompterPage() {
       {tab === 'before' && (
         <Panel
           title="Before · Approved Claims & Plan"
-          note="Only claims approved in Claim Map enter the Prompter"
+          note="Only claims approved in Résumé review enter the Prompter"
         >
           {claims.length === 0 ? (
             <p className="text-sm text-[var(--ink-2)]">
@@ -171,7 +171,7 @@ export function PrompterPage() {
                 to={`/studio/cases/${encodeURIComponent(interview.case_id)}/claims`}
                 className="text-[var(--accent)] underline"
               >
-                Claim Map
+                Résumé review
               </Link>{' '}
               to approve claims first.
             </p>
@@ -252,7 +252,7 @@ export function PrompterPage() {
                 }}
                 className="aph-btn primary"
               >
-                Finish & Seal Rating →
+                Finish and add feedback →
               </button>
             </div>
           </div>
@@ -334,7 +334,7 @@ export function PrompterPage() {
                   onClick={() => rateMut.mutate()}
                   className="self-start aph-btn primary"
                 >
-                  <Lock className="w-3.5 h-3.5" /> Press & Seal Rating
+                  <Lock className="w-3.5 h-3.5" /> Submit feedback
                 </button>
               </div>
             )}

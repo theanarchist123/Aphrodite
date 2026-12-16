@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Send, ShieldCheck, XCircle } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Constellation } from '@/components/hiring/Constellation'
 import { Panel } from '@/components/ui/Panel'
 import { Segmented } from '@/components/ui/Segmented'
@@ -23,8 +23,9 @@ function currentStationIndex(d: StudioDoubt): number {
 
 export function DoubtDeskPage() {
   const qc = useQueryClient()
+  const [searchParams] = useSearchParams()
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
-  const [selectedId, setSelectedId] = useState<string>('')
+  const [selectedId, setSelectedId] = useState<string>(searchParams.get('review') ?? '')
   const [challengeType, setChallengeType] = useState<string>('live_call')
   const [deadlineHours, setDeadlineHours] = useState<number>(72)
   const [outcomeReason, setOutcomeReason] = useState<string>('')
@@ -53,7 +54,7 @@ export function DoubtDeskPage() {
   })
 
   const items = query.data?.items ?? []
-  const selected = items.find((d) => d.id === selectedId) ?? items[0] ?? null
+  const selected = items.find((d) => d.id === selectedId) ?? items.find((d) => !['RESOLVED', 'DISMISSED'].includes(d.status)) ?? items[0] ?? null
   const isSample = selected ? selected.id.startsWith('dbt_') : false
 
   const challengeMut = useMutation({
@@ -123,7 +124,7 @@ export function DoubtDeskPage() {
         <div>
           <div className="eyebrow">Doubt Desk</div>
           <h1 className="mt-2">
-            Every doubt gets <span className="italic text-[var(--ink-3)]">a fair way out.</span>
+            Reviews <span className="text-[var(--ink-2)]">that need your attention</span>
           </h1>
         </div>
         <Segmented
@@ -296,7 +297,7 @@ export function DoubtDeskPage() {
               </Panel>
 
               {/* Station 2/3: Challenge & Candidate Response */}
-              <Panel title="Send a fair challenge" note="The candidate chooses how to answer">
+              {!['RESOLVED', 'DISMISSED', 'UNRESOLVED'].includes(selected.status) && <Panel title="Request an additional check" note="The candidate chooses how to answer">
                 <div className="flex flex-col gap-4">
                   {selected.challenge ? (
                     <div className="rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] p-3 text-xs">
@@ -346,7 +347,7 @@ export function DoubtDeskPage() {
                     </div>
                   )}
                 </div>
-              </Panel>
+              </Panel>}
 
               {/* Station 5: Outcome (Resolve / Dismiss / Unresolve) */}
               <Panel
@@ -379,7 +380,7 @@ export function DoubtDeskPage() {
                         onClick={() => outcomeMut.mutate('resolve')}
                         className="inline-flex items-center gap-1.5 aph-btn !border-[var(--seam)] disabled:opacity-40"
                       >
-                        <ShieldCheck className="w-4 h-4 text-[var(--seam)]" /> Resolve (Gold Seam)
+                        <ShieldCheck className="w-4 h-4 text-[var(--seam)]" /> Mark resolved
                       </button>
                       <button
                         type="button"

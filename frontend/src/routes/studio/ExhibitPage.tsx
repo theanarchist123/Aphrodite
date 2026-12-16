@@ -93,7 +93,7 @@ export function ExhibitPage() {
       )}
 
       {/* Detectors Summary */}
-      <Panel title="Examiner Telemetry" note="Signals assist humans — never automatic rejection">
+      <Panel title="Automated check results" note="Signals assist humans — never automatic rejection">
         {ex.detectors.length === 0 ? (
           <p className="text-sm text-[var(--ink-2)]">No examiner alerts recorded for this artifact.</p>
         ) : (

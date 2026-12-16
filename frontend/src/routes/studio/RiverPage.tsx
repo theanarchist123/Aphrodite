@@ -13,7 +13,7 @@ export function RiverPage() {
   const qc = useQueryClient()
   const isSample = id.startsWith('role_')
 
-  const [view, setView] = useState<'river' | 'table'>('river')
+  const [view, setView] = useState<'river' | 'table'>(() => window.matchMedia?.('(max-width: 767px)').matches ? 'table' : 'river')
   const [filter, setFilter] = useState<'all' | 'in_doubt' | 'stuck'>('all')
 
   const query = useQuery({
@@ -26,7 +26,7 @@ export function RiverPage() {
           id: c.id,
           ref: c.ref,
           candidate_name: c.candidate_name,
-          stage: c.stage,
+          stage: c.stage.startsWith('interview') ? 'interview' : c.stage,
           days_in_stage: c.days_in_stage,
           stuck: c.stuck,
           proof_state: c.proof_state,
@@ -59,7 +59,7 @@ export function RiverPage() {
   if (query.isLoading || !query.data) {
     return (
       <div className="wrap py-12 text-center font-mono text-xs text-[var(--ink-3)]">
-        Loading The River…
+        Loading Candidates…
       </div>
     )
   }
@@ -88,7 +88,7 @@ export function RiverPage() {
             onChange={setFilter}
             options={[
               { value: 'all' as const, label: 'Everyone' },
-              { value: 'in_doubt' as const, label: 'In doubt' },
+              { value: 'in_doubt' as const, label: 'Needs review' },
               { value: 'stuck' as const, label: 'Stuck' },
             ]}
           />
@@ -96,12 +96,12 @@ export function RiverPage() {
             <button
               type="button"
               onClick={() => setView('river')}
-              aria-label="River View"
+              aria-label="Board View"
               className={`px-3 py-1.5 text-xs inline-flex items-center gap-1 ${
                 view === 'river' ? 'bg-[var(--bg-soft)] text-[var(--ink)]' : 'text-[var(--ink-3)]'
               }`}
             >
-              <Columns3 className="w-3.5 h-3.5" /> River
+              <Columns3 className="w-3.5 h-3.5" /> Board
             </button>
             <button
               type="button"
@@ -135,7 +135,7 @@ export function RiverPage() {
                   const cid = e.dataTransfer.getData('text/plain')
                   if (cid && !isSample) moveMut.mutate({ caseId: cid, stage: st })
                 }}
-                className="rounded-2xl border border-[var(--line)] bg-[var(--bg-soft)] p-3 flex flex-col gap-3 min-h-64"
+                className="rounded-2xl border border-[var(--line)] bg-[var(--bg-soft)] p-3 flex flex-col gap-3 md:min-h-64"
               >
                 <div className="flex items-center justify-between text-xs font-mono uppercase text-[var(--ink-3)] border-b border-[var(--line)] pb-2">
                   <span>{st.replace('_', ' ')}</span>
@@ -193,7 +193,7 @@ export function RiverPage() {
                         {c.candidate_name}
                       </Link>
                     </td>
-                    <td className="py-2.5 pr-4 font-mono">{c.stage}</td>
+                    <td className="py-2.5 pr-4 font-mono">{c.stage.replaceAll('_', ' ')}</td>
                     <td className="py-2.5 pr-4">
                       <FourPearlRow proofState={c.proof_state} size={13} />
                     </td>

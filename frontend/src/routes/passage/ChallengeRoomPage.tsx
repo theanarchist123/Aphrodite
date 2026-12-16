@@ -72,7 +72,7 @@ export function ChallengeRoomPage() {
         <p className="font-mono text-xs uppercase tracking-widest text-[var(--ink-3)]">
           Challenge Room · {d.case_ref} · {d.role_title}
         </p>
-        <h1 className="font-display text-3xl text-[var(--ink)]">Three Doors to Clarify</h1>
+        <h1 className="font-display text-3xl text-[var(--ink)]">Complete an additional check</h1>
       </div>
 
       <Panel title="Why we asked for one more check">
@@ -98,7 +98,7 @@ export function ChallengeRoomPage() {
               to={`/p/${encodeURIComponent(token)}/journey`}
               className="aph-link text-[13px] text-[var(--accent)]"
             >
-              ← Return to Path of Pearls
+              ← Return to Application progress
             </Link>
           </div>
         </Panel>

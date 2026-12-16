@@ -28,7 +28,7 @@ describe('Master Plan P5 Decision Room, Offer, Handover Gate & Your Data UI', ()
 
     expect(await screen.findByText('Arjun Menon')).toBeInTheDocument()
     expect(screen.getAllByText('Sealed until Reveal All')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Reveal All Seals Together' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal interviewer feedback' }))
     expect(await screen.findByText(/Spread highlighted/i)).toBeInTheDocument()
   })
 
@@ -47,7 +47,7 @@ describe('Master Plan P5 Decision Room, Offer, Handover Gate & Your Data UI', ()
       </Routes>,
       '/studio/cases/case_arjun/day-one',
     )
-    expect(await screen.findByText('Left Door · Day One Capsule Anchor')).toBeInTheDocument()
+    expect(await screen.findByText('Previous verification')).toBeInTheDocument()
 
     wrap(
       <Routes>

@@ -58,8 +58,8 @@ export function RoleAtlasPage() {
     <div className="wrap py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="eyebrow">{auth?.workspace.name} · Role Atlas</div>
-          <h1 className="text-3xl font-serif text-[var(--ink)] mt-1">Roles & Proof Recipes</h1>
+          <div className="eyebrow">{auth?.workspace.name} · Jobs</div>
+          <h1 className="text-3xl font-serif text-[var(--ink)] mt-1">Jobs</h1>
         </div>
         <Link to="/studio/roles/new" className="aph-btn primary">
           + New role
@@ -78,10 +78,10 @@ export function RoleAtlasPage() {
       {roles.length === 0 ? (
         <Panel title="No roles match this filter">
           <p className="text-sm text-[var(--ink-2)]">
-            Create your first hiring role from one of five templates and tune its Proof Recipe.
+            Create your first hiring role from one of five templates and tune its Verification plan.
           </p>
           <Link to="/studio/roles/new" className="aph-btn primary mt-3 inline-flex">
-            Open Recipe Composer
+            Open Verification setup
           </Link>
         </Panel>
       ) : (
@@ -106,13 +106,13 @@ export function RoleAtlasPage() {
 
               <div className="mt-4 pt-3 border-t border-[var(--line)] flex flex-wrap gap-2">
                 <Link to={`/studio/roles/${encodeURIComponent(role.id)}`} className="aph-btn text-xs">
-                  Open River
+                  View candidates
                 </Link>
                 <Link
                   to={`/studio/roles/${encodeURIComponent(role.id)}/recipe`}
                   className="aph-btn text-xs"
                 >
-                  Edit Recipe
+                  Edit checks
                 </Link>
                 <button
                   type="button"

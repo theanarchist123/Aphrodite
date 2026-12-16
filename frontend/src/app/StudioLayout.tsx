@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+import { fetchCandidateDirectory } from '@/lib/candidate-directory'
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -9,6 +11,7 @@ import {
   FlaskConical,
   LogOut,
   Search,
+  Users,
   Settings,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -20,8 +23,9 @@ import { SAMPLE_CASES, SAMPLE_DOUBTS, SAMPLE_ROLES } from '@/mocks/master-fixtur
 
 const RAIL_ITEMS = [
   { to: '/studio', label: 'Today', icon: CalendarClock, end: true },
-  { to: '/studio/roles', label: 'Roles', icon: Briefcase, end: false },
-  { to: '/studio/doubts', label: 'Doubts', icon: AlertTriangle, end: false },
+  { to: '/studio/candidates', label: 'Candidates', icon: Users, end: false },
+  { to: '/studio/roles', label: 'Jobs', icon: Briefcase, end: false },
+  { to: '/studio/doubts', label: 'Reviews', icon: AlertTriangle, end: false },
   { to: '/studio/insights', label: 'Insights', icon: BarChart3, end: false },
   { to: '/studio/settings', label: 'Settings', icon: Settings, end: false },
 ]
@@ -60,6 +64,7 @@ export function StudioLayout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const directory = useQuery({ queryKey: ['candidate-directory', auth?.workspace.id, sampleMode], queryFn: fetchCandidateDirectory, enabled: Boolean(auth) && !sampleMode && searchOpen })
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4">
@@ -100,8 +105,8 @@ export function StudioLayout() {
           c.ref.toLowerCase().includes(q) ||
           c.role_title.toLowerCase().includes(q),
       )
-    : []
-  const filteredRoles = sampleMode ? SAMPLE_ROLES.filter((r) => r.title.toLowerCase().includes(q)) : []
+    : (directory.data?.cases ?? []).filter(c => (c.candidate_name + ' ' + c.ref + ' ' + c.role_title).toLowerCase().includes(q))
+  const filteredRoles = sampleMode ? SAMPLE_ROLES.filter((r) => r.title.toLowerCase().includes(q)) : (directory.data?.roles ?? []).filter(r => r.title.toLowerCase().includes(q))
 
   async function signOut() {
     await exitSampleMode()
@@ -252,7 +257,7 @@ export function StudioLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
-              className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[10.5px] ${
+              className={`relative flex flex-col items-center gap-0.5 px-1.5 py-1.5 rounded-xl text-[10.5px] ${
                 active ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]'
               }`}
             >
@@ -343,7 +348,7 @@ export function StudioLayout() {
                 ))}
                 {!filteredRoles.length && !filteredCases.length && (
                   <div className="py-10 text-center text-[13px] text-[var(--ink-3)]">
-                    {sampleMode ? 'Nothing matches that search.' : 'Search works across your roles and candidates.'}
+                    {directory.isError ? 'Search could not load. Open Candidates to retry.' : directory.isLoading ? 'Loading candidates…' : 'Nothing matches that search.'}
                   </div>
                 )}
               </div>

@@ -14,6 +14,7 @@ export function useScanEvents(scanId: string | null) {
 
     const source = new EventSource(`/api/analyze/${encodeURIComponent(scanId)}/events`)
     setConnected(true)
+    source.onopen = () => setConnected(true)
 
     const handleMessage = (raw: MessageEvent) => {
       try {
@@ -35,7 +36,6 @@ export function useScanEvents(scanId: string | null) {
     source.onmessage = handleMessage
     source.onerror = () => {
       setConnected(false)
-      source.close()
     }
 
     return () => {

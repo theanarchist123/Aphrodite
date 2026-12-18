@@ -126,6 +126,7 @@ class ScanWorker:
                 self.queue.task_done()
 
     async def _emit(self, scan_id: str, stage: str, message: str, progress: int) -> None:
+        logger.info("Scan %s entering %s stage (%d%%)", scan_id, stage, progress)
         await self.repo.update_stage(scan_id, "running", stage)
         self.events.publish(
             StageEvent(

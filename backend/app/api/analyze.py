@@ -9,7 +9,7 @@ from app.errors import AppError
 from app.pipeline.media_io import ingest_bytes
 from app.pipeline.orchestrator import ScanJob
 from app.pipeline.url_ingest import download_remote_media
-from app.schemas import ScanCreateResponse, UrlAnalyzeRequest
+from app.schemas import ScanCreateResponse, ScanReport, StageEvent, UrlAnalyzeRequest
 
 router = APIRouter(prefix="/analyze", tags=["analyze"])
 
@@ -118,6 +118,28 @@ async def stream_scan_events(request: Request, scan_id: str):
         )
 
     async def event_generator():
+        if isinstance(existing, ScanReport):
+            event = StageEvent(
+                scan_id=scan_id,
+                status="complete",
+                stage="complete",
+                message=f"Complete. Case {existing.case_number} is ready.",
+                progress=100,
+            )
+            yield {"event": event.stage, "data": event.model_dump_json()}
+            return
+
+        if existing.status == "failed":
+            event = StageEvent(
+                scan_id=scan_id,
+                status="failed",
+                stage="failed",
+                message=f"Scan failed: {existing.error or 'Processing failed.'}",
+                progress=100,
+            )
+            yield {"event": event.stage, "data": event.model_dump_json()}
+            return
+
         async for ev in events.subscribe(scan_id):
             if await request.is_disconnected():
                 break

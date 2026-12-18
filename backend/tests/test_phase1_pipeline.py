@@ -84,6 +84,52 @@ def test_unsupported_type_returns_structured_error(tmp_path):
         assert "hint" in body["error"]
 
 
+def test_events_replay_interrupted_scan_failure_after_restart(tmp_path):
+    from app.db.database import Database
+    from app.db.repository import ScanRepository, utc_now_iso
+    from app.schemas import MediaInfo
+
+    db_path = tmp_path / "aphrodite.db"
+
+    async def seed_interrupted_scan():
+        db = Database(db_path)
+        conn = await db.connect()
+        repo = ScanRepository(conn)
+        await repo.create_scan(
+            scan_id="01TESTINTERRUPTED",
+            case_number="APH-0001",
+            created_at=utc_now_iso(),
+            media=MediaInfo(
+                type="video",
+                filename="interrupted.mp4",
+                mime="video/mp4",
+                size_bytes=123,
+                sha256="a" * 64,
+            ),
+        )
+        await repo.update_stage("01TESTINTERRUPTED", "running", "detect")
+        await db.close()
+
+    asyncio.run(seed_interrupted_scan())
+
+    settings = Settings(
+        _env_file=None,
+        load_models_on_startup=False,
+        yaml_config={
+            "scans_dir": str(tmp_path / "scans"),
+            "test_data_dir": str(tmp_path / "test_data"),
+            "db_path": str(db_path),
+        },
+    )
+
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/analyze/01TESTINTERRUPTED/events")
+
+    assert response.status_code == 200
+    assert "event: failed" in response.text
+    assert '"message":"Scan failed: server restarted"' in response.text
+
+
 async def test_startup_recovery_marks_running_as_failed(tmp_path):
     from app.db.database import Database
     from app.db.repository import ScanRepository, utc_now_iso

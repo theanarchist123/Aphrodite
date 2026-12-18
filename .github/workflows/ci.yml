@@ -102,17 +102,6 @@ jobs:
     name: Docker image builds
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: test-only
-          POSTGRES_DB: aphrodite_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
@@ -175,12 +164,13 @@ jobs:
             exit 0
           fi
           for i in $(seq 1 20); do
-            if curl -fsS --max-time 30 "$API_HEALTH_URL" | grep -q '"status":"ok"'; then
-              echo "Backend is healthy."
+            if curl -fsS --max-time 20 "$API_HEALTH_URL" | \
+              jq -e --arg sha "$GITHUB_SHA" '.status == "ok" and .commit == $sha and .storage == "supabase"' >/dev/null; then
+              echo "Render is serving $GITHUB_SHA with Supabase."
               exit 0
             fi
             echo "Waiting for the backend ($i/20)..."
             sleep 20
           done
-          echo "::error::The backend did not become healthy in time."
+          echo "::error::Render did not confirm $GITHUB_SHA with Supabase. Check the latest deploy logs."
           exit 1

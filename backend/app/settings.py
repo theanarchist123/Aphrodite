@@ -44,12 +44,18 @@ class Settings(BaseSettings):
 
     @property
     def cloud_storage(self) -> bool:
-        values = (self.supabase_db_url, self.supabase_url, self.supabase_secret_key)
-        if not self.require_supabase and not any(values):
+        required = {
+            "SUPABASE_DB_URL": self.supabase_db_url,
+            "SUPABASE_URL": self.supabase_url,
+            "SUPABASE_SECRET_KEY": self.supabase_secret_key,
+        }
+        if not self.require_supabase and not any(required.values()):
             return False
-        if not all(v.strip() for v in values) or not self.signing_master_key.strip():
+        required["SIGNING_MASTER_KEY"] = self.signing_master_key
+        missing = [name for name, value in required.items() if not value.strip()]
+        if missing:
             raise ValueError(
-                "Set SUPABASE_DB_URL, SUPABASE_URL, SUPABASE_SECRET_KEY and SIGNING_MASTER_KEY"
+                "Missing or blank backend environment variables: " + ", ".join(missing)
             )
         return True
 

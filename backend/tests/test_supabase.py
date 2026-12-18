@@ -22,6 +22,22 @@ def test_partial_configuration():
         _ = Settings(_env_file=None, supabase_url="https://example.invalid").cloud_storage
 
 
+@pytest.mark.parametrize(
+    "field", ["supabase_db_url", "supabase_url", "supabase_secret_key", "signing_master_key"]
+)
+def test_startup_reports_only_missing_names(field):
+    values = {
+        "supabase_db_url": "postgresql://example.invalid/db",
+        "supabase_url": "https://example.invalid",
+        "supabase_secret_key": "private-storage-key",
+        "signing_master_key": "private-signing-key",
+    }
+    values[field] = "  "
+    with pytest.raises(ValueError) as exc:
+        _ = Settings(_env_file=None, **values).cloud_storage
+    assert str(exc.value) == f"Missing or blank backend environment variables: {field.upper()}"
+
+
 @pytest.fixture
 def cloud(tmp_path, monkeypatch):
     objects = {}

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import shutil
 from contextlib import asynccontextmanager
 
@@ -196,6 +197,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         registry = request.app.state.registry
         return {
             "status": "ok",
+            "commit": os.getenv("RENDER_GIT_COMMIT"),
             "service": "Aphrodite Multimodal Deepfake Intelligence API",
             "version": settings.app_version,
             "models_loaded": registry.status(),

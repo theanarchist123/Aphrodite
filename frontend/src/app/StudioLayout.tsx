@@ -45,7 +45,7 @@ function initials(name: string) {
 }
 
 export function StudioLayout() {
-  const { auth, sampleMode, loading, exitSampleMode } = useStudioAuth()
+  const { auth, sampleMode, loading, exitSampleMode, connectionError, refreshAuth } = useStudioAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -74,6 +74,13 @@ export function StudioLayout() {
         <span className="text-xs text-[var(--ink-3)]">Opening your Studio…</span>
       </div>
     )
+  }
+
+  if (connectionError) {
+    return <div className="min-h-screen flex flex-col items-center justify-center gap-5">
+      <p role="alert">Studio could not check your session. Please retry when the service is available.</p>
+      <button className="aph-btn primary" onClick={() => void refreshAuth()}>Retry connection</button>
+    </div>
   }
 
   if (!auth) {
@@ -244,6 +251,12 @@ export function StudioLayout() {
       </header>
 
       <main id="main-content" className="aph-fluid flex-1 min-w-0 pb-24 md:pb-10">
+        {auth.storage === 'ephemeral' && (
+          <div role="alert" className="my-4 rounded-xl border border-[var(--high)] p-4 text-sm">
+            Temporary storage detected. A server restart can erase invites, sessions and uploads.
+            Before collecting candidate documents, configure Supabase or mount a persistent disk.
+          </div>
+        )}
         <AnimatedOutlet />
       </main>
 

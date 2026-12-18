@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -34,6 +35,52 @@ class Settings(BaseSettings):
     scan_concurrency: int = 1
     compact_detector_dir: Path | None = None
     retain_days: int = 30
+    data_dir: Path | None = None
+    require_supabase: bool = False
+    supabase_db_url: str = Field(default="", repr=False)
+    supabase_url: str = ""
+    supabase_secret_key: str = Field(default="", repr=False)
+    supabase_bucket: str = "aphrodite-private"
+
+    @property
+    def cloud_storage(self) -> bool:
+        values = (self.supabase_db_url, self.supabase_url, self.supabase_secret_key)
+        if not self.require_supabase and not any(values):
+            return False
+        if not all(v.strip() for v in values) or not self.signing_master_key.strip():
+            raise ValueError(
+                "Set SUPABASE_DB_URL, SUPABASE_URL, SUPABASE_SECRET_KEY and SIGNING_MASTER_KEY"
+            )
+        return True
+
+    @property
+    def storage_root(self) -> Path | None:
+        if self.cloud_storage:
+            import hashlib
+
+            project = hashlib.sha256(self.supabase_url.encode()).hexdigest()[:16]
+            return ((self.data_dir or BACKEND_DIR / "data") / f"cache-{project}").resolve()
+        if self.data_dir:
+            return self.data_dir.resolve()
+        if self.render:
+            for root in (BACKEND_DIR / "data", Path("/var/data")):
+                if os.path.ismount(root):
+                    return root
+        return None
+
+    @property
+    def storage_status(self) -> str:
+        if self.cloud_storage:
+            return "supabase"
+        if not self.render:
+            return "local"
+        for directory in (self.db_path.parent, self.studio_dir):
+            if not any(
+                os.path.ismount(p) and p.parent != p for p in (directory, *directory.parents)
+            ):
+                return "ephemeral"
+        return "mounted"
+
     load_models_on_startup: bool = True
 
     # CORS
@@ -77,13 +124,14 @@ class Settings(BaseSettings):
     openrouter_model: str = "nvidia/nemotron-3.5-super-vl:free"
 
     # Studio Auth, Signing & Email
-    signing_master_key: str = ""
+    signing_master_key: str = Field(default="", repr=False)
     session_cookie_name: str = "aphrodite_session"
     session_ttl_hours: int = 168
+    studio_public_url: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
-    smtp_password: str = ""
+    smtp_password: str = Field(default="", repr=False)
     smtp_from: str = "no-reply@aphrodite.local"
 
     # YAML-backed values
@@ -123,7 +171,10 @@ class Settings(BaseSettings):
 
     @property
     def test_data_dir(self) -> Path:
-        raw = self.yaml_config.get("test_data_dir", "data/test_data")
+        root = self.storage_root
+        raw = (
+            root / "test_data" if root else self.yaml_config.get("test_data_dir", "data/test_data")
+        )
         p = Path(raw)
         path = p if p.is_absolute() else (BACKEND_DIR / p).resolve()
         path.mkdir(parents=True, exist_ok=True)
@@ -131,7 +182,8 @@ class Settings(BaseSettings):
 
     @property
     def scans_dir(self) -> Path:
-        raw = self.yaml_config.get("scans_dir", "data/scans")
+        root = self.storage_root
+        raw = root / "scans" if root else self.yaml_config.get("scans_dir", "data/scans")
         p = Path(raw)
         path = p if p.is_absolute() else (BACKEND_DIR / p).resolve()
         path.mkdir(parents=True, exist_ok=True)
@@ -139,7 +191,10 @@ class Settings(BaseSettings):
 
     @property
     def db_path(self) -> Path:
-        raw = self.yaml_config.get("db_path", "data/aphrodite.db")
+        root = self.storage_root
+        raw = (
+            root / "aphrodite.db" if root else self.yaml_config.get("db_path", "data/aphrodite.db")
+        )
         p = Path(raw)
         path = p if p.is_absolute() else (BACKEND_DIR / p).resolve()
         path.parent.mkdir(parents=True, exist_ok=True)

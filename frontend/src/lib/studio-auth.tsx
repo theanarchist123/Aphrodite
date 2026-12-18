@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { ApiClientError } from '@/lib/api'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { fetchMe, signOutStudio } from '@/lib/studio-api'
 import type { AuthMeResponse } from '@/lib/studio-types'
 import { SAMPLE_WORKSPACE } from '@/mocks/master-fixtures'
@@ -15,6 +16,7 @@ interface StudioAuthContextValue {
   auth: AuthMeResponse | null
   sampleMode: boolean
   loading: boolean
+  connectionError: boolean
   enterSampleMode: () => void
   exitSampleMode: () => Promise<void>
   completeSignIn: (me: AuthMeResponse) => void
@@ -30,7 +32,11 @@ export function StudioAuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthMeResponse | null>(sampleMode ? SAMPLE_AUTH : null)
   const [loading, setLoading] = useState<boolean>(!sampleMode)
 
+  const [connectionError, setConnectionError] = useState(false)
+  const requestId = useRef(0)
   async function refreshAuth() {
+    const request = ++requestId.current
+    setConnectionError(false)
     if (sampleMode) {
       setAuth(SAMPLE_AUTH)
       setLoading(false)
@@ -39,11 +45,13 @@ export function StudioAuthProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     try {
       const me = await fetchMe()
-      setAuth(me)
-    } catch {
-      setAuth(null)
+      if (request === requestId.current) setAuth(me)
+    } catch (error) {
+      if (request !== requestId.current) return
+      if (error instanceof ApiClientError && error.status === 401) setAuth(null)
+      else setConnectionError(true)
     } finally {
-      setLoading(false)
+      if (request === requestId.current) setLoading(false)
     }
   }
 
@@ -53,13 +61,18 @@ export function StudioAuthProvider({ children }: { children: ReactNode }) {
   }, [sampleMode])
 
   function enterSampleMode() {
+    requestId.current++
+    setConnectionError(false)
+    setLoading(false)
     window.localStorage.setItem(SAMPLE_KEY, '1')
     setSampleMode(true)
     setAuth(SAMPLE_AUTH)
-    setLoading(false)
   }
 
   async function exitSampleMode() {
+    requestId.current++
+    setConnectionError(false)
+    setLoading(false)
     window.localStorage.removeItem(SAMPLE_KEY)
     setSampleMode(false)
     setAuth(null)
@@ -67,10 +80,12 @@ export function StudioAuthProvider({ children }: { children: ReactNode }) {
   }
 
   function completeSignIn(me: AuthMeResponse) {
+    requestId.current++
+    setConnectionError(false)
+    setLoading(false)
     window.localStorage.removeItem(SAMPLE_KEY)
     setSampleMode(false)
     setAuth(me)
-    setLoading(false)
   }
 
   return (
@@ -79,6 +94,7 @@ export function StudioAuthProvider({ children }: { children: ReactNode }) {
         auth,
         sampleMode,
         loading,
+        connectionError,
         enterSampleMode,
         exitSampleMode,
         completeSignIn,

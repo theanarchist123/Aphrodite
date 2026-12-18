@@ -9,6 +9,7 @@ import aiosqlite
 from ulid import ULID
 
 from app.db.repository import utc_now_iso
+from app.db.storage import forget
 
 
 async def schedule_case_close(
@@ -110,6 +111,9 @@ async def _erase_single_case(
         "case_consents",
     ):
         await conn.execute(f"DELETE FROM {tbl} WHERE case_id = ?", (case_id,))
+    await forget(conn, studio_dir / "cases" / case_id)
+    for sid in scan_ids:
+        await forget(conn, scans_dir / sid)
     await conn.execute("DELETE FROM cases WHERE id = ?", (case_id,))
     await conn.commit()
 
@@ -192,10 +196,12 @@ async def slim_case_to_day_one_capsule(
         if eid not in keep_ev_ids:
             await conn.execute("DELETE FROM evidence WHERE id = ?", (eid,))
             ev_path = studio_dir / "cases" / case_id / "evidence" / eid
+            await forget(conn, ev_path)
             if ev_path.exists():
                 shutil.rmtree(ev_path, ignore_errors=True)
 
     res_dir = studio_dir / "cases" / case_id / "resume"
+    await forget(conn, res_dir)
     if res_dir.exists():
         shutil.rmtree(res_dir, ignore_errors=True)
 
@@ -271,9 +277,11 @@ async def run_studio_retention(
 
     # 3. Clean stale partial chunk folders older than 24h
     chunks_dir = studio_dir / "chunks"
-    if chunks_dir.exists():
+    partials = list(chunks_dir.glob("*"))
+    partials.extend((studio_dir / "cases").glob("*/chunks/*/*"))
+    if partials:
         cutoff_ts = datetime.now(UTC).timestamp() - 86400
-        for p in chunks_dir.iterdir():
+        for p in partials:
             try:
                 if p.stat().st_mtime < cutoff_ts:
                     shutil.rmtree(p, ignore_errors=True)

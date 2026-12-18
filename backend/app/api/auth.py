@@ -24,6 +24,16 @@ router = APIRouter(tags=["studio-auth"])
 
 @router.post("/auth/magic-link", response_model=MagicLinkResponse)
 async def request_magic_link(request: Request, body: MagicLinkRequest):
+    settings = request.app.state.settings
+    if settings.cloud_storage and (
+        not settings.smtp_host.strip() or not settings.studio_public_url.startswith("https://")
+    ):
+        raise AppError(
+            code="email_unconfigured",
+            message="Sign-in email is not configured.",
+            hint="Configure SMTP and STUDIO_PUBLIC_URL on the backend.",
+            status_code=503,
+        )
     email = body.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise AppError(
@@ -102,7 +112,9 @@ async def verify_magic_link(request: Request, response: Response, body: VerifyTo
         max_age=settings.session_ttl_hours * 3600,
         path="/",
     )
-    return AuthMeResponse(user=user, workspace=workspace, role=role)
+    return AuthMeResponse(
+        user=user, workspace=workspace, role=role, storage=settings.storage_status
+    )
 
 
 @router.post("/auth/signout")
@@ -118,11 +130,18 @@ async def sign_out(request: Request, response: Response):
 
 @router.get("/me", response_model=AuthMeResponse)
 async def get_me(ctx: StudioContext = Depends(get_studio_context)):
-    return AuthMeResponse(user=ctx.user, workspace=ctx.workspace, role=ctx.role)
+    return AuthMeResponse(
+        user=ctx.user,
+        workspace=ctx.workspace,
+        role=ctx.role,
+        storage=ctx.repo.settings.storage_status,
+    )
 
 
 @router.get("/dev/inbox", response_model=list[DevEmailOut])
 async def get_dev_inbox(request: Request):
+    if request.app.state.settings.cloud_storage:
+        return []
     return await request.app.state.studio_repo.list_dev_emails()
 
 

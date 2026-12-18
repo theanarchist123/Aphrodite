@@ -4,17 +4,20 @@ import asyncio
 import base64
 import io
 import json
+import logging
+import re
 import shutil
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse
-from PIL import Image
+from fastapi.responses import FileResponse, JSONResponse
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from ulid import ULID
 
 from app.db.repository import utc_now_iso
+from app.db.storage import restore, save
 from app.detectors.audio_detection import score_audio_windows
 from app.detectors.faces import extract_primary_face
 from app.detectors.visual import score_visual
@@ -88,7 +91,7 @@ async def _load_active_case_for_token(request: Request, token: str) -> dict[str,
     if not crow:
         raise AppError(
             code="invalid_passage_token",
-            message="This invitation link is invalid or has expired.",
+            message="This invitation could not be found.",
             hint="Contact the recruiter for a valid Passage link.",
             status_code=404,
         )
@@ -97,9 +100,7 @@ async def _load_active_case_for_token(request: Request, token: str) -> dict[str,
 
 async def _require_passage_consent(conn: Any, case_id: str) -> None:
     row = await (
-        await conn.execute(
-            "SELECT withdrawn_at FROM case_consents WHERE case_id = ?", (case_id,)
-        )
+        await conn.execute("SELECT withdrawn_at FROM case_consents WHERE case_id = ?", (case_id,))
     ).fetchone()
     if not row or row["withdrawn_at"] is not None:
         raise AppError(
@@ -107,6 +108,22 @@ async def _require_passage_consent(conn: Any, case_id: str) -> None:
             message="Consent is required before uploading or processing Proof Room media.",
             hint="Complete the Consent Seal on the Invite page first.",
             status_code=403,
+        )
+
+
+async def _require_open_room(conn, case):
+    await _require_passage_consent(conn, case["id"])
+    progress = await (
+        await conn.execute(
+            "SELECT submitted_at FROM proof_room_progress WHERE case_id = ?", (case["id"],)
+        )
+    ).fetchone()
+    if case["closed_at"] or (progress and progress["submitted_at"]):
+        raise AppError(
+            code="room_closed",
+            message="This application has already been submitted.",
+            hint="Open application progress to see the saved evidence.",
+            status_code=409,
         )
 
 
@@ -180,11 +197,7 @@ async def _check_cross_case_doppelganger(
                 evidence_ids=ev_list,
                 reason=reason,
             )
-            doubt_obj = (
-                {"id": did, "type": "identity_shared", "reason": reason}
-                if did
-                else None
-            )
+            doubt_obj = {"id": did, "type": "identity_shared", "reason": reason} if did else None
             warn = (
                 f"Face closely matches another candidate in this workspace "
                 f"({orow['other_ref']}, {round(cos * 100)}% similarity)."
@@ -320,7 +333,7 @@ async def mask_id_preview(request: Request, token: str, body: IdMaskJsonRequest)
     """Receive ID card image in memory ONLY (JSON/b64 never spools to disk), mask & verify."""
     case = await _load_active_case_for_token(request, token)
     conn = request.app.state.studio_repo.conn
-    await _require_passage_consent(conn, case["id"])
+    await _require_open_room(conn, case)
 
     if body.doc_type not in ("aadhaar", "pan"):
         raise AppError(
@@ -331,6 +344,23 @@ async def mask_id_preview(request: Request, token: str, body: IdMaskJsonRequest)
         )
 
     raw_bytes = _decode_b64_image(body.image_b64)
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as photo:
+            if photo.width * photo.height > 24_000_000:
+                raise ValueError("Image too large")
+            if max(photo.size) > 1800:
+                photo.draft("RGB", (1800, 1800))
+                photo.thumbnail((1800, 1800))
+                buf = io.BytesIO()
+                ImageOps.exif_transpose(photo).convert("RGB").save(buf, format="PNG")
+                raw_bytes = buf.getvalue()
+    except (ValueError, OSError, Image.DecompressionBombError) as exc:
+        raise AppError(
+            code="invalid_image",
+            message="Could not read the ID photo.",
+            hint="Choose a JPEG or PNG up to 24 megapixels.",
+            status_code=400,
+        ) from exc
     registry = request.app.state.registry
     settings = request.app.state.settings
 
@@ -411,7 +441,7 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
     conn = studio_repo.conn
     settings = request.app.state.settings
     registry = request.app.state.registry
-    await _require_passage_consent(conn, case["id"])
+    await _require_open_room(conn, case)
 
     prv = consume_pending_preview(body.preview_id, case["id"])
     if prv is None:
@@ -460,6 +490,7 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
     id_dir.mkdir(parents=True, exist_ok=True)
     saved_path = id_dir / "masked_id.png"
     saved_path.write_bytes(final_bytes)
+    await save(conn, saved_path)
 
     doc_id = f"iddoc-{str(ULID()).lower()}"
     ev_id = f"ev-{str(ULID()).lower()}"
@@ -570,6 +601,8 @@ async def confirm_masked_id(request: Request, token: str, body: IdConfirmRequest
             raised_doubts.append(d_obj)
         if d_warn:
             warnings.append(d_warn)
+    elif face_res.quality.reason == "embedder_not_loaded":
+        warnings.append("Masked ID saved. Face matching requires human review.")
     else:
         warnings.append(
             f"No usable face portrait detected on ID card ({face_res.quality.reason or 'no_face'})"
@@ -658,6 +691,7 @@ async def process_case_media_evidence(
     if is_image:
         try:
             with Image.open(file_path) as im:
+                im.thumbnail((1280, 1280))
                 images.append(im.convert("RGB"))
         except Exception as exc:
             raise AppError(
@@ -668,16 +702,22 @@ async def process_case_media_evidence(
             ) from exc
     elif is_audio:
         try:
-            wav_path = await asyncio.to_thread(
-                normalize_audio_wav, file_path, ev_dir / "audio.wav"
-            )
+            wav_path = await asyncio.to_thread(normalize_audio_wav, file_path, ev_dir / "audio.wav")
         except Exception:
             wav_path = None
     else:
         sampled = await asyncio.to_thread(
-            sample_video_frames, file_path, ev_dir / "_sampled", 16, registry.face_landmarker
+            sample_video_frames,
+            file_path,
+            ev_dir / "_sampled",
+            16,
+            registry.face_landmarker,
+            disk_backed=True,
         )
-        images = [s.image.convert("RGB") for s in sampled]
+        for frame in sampled:
+            image = frame.image
+            image.thumbnail((640, 640))
+            images.append(image)
         wav_path = await asyncio.to_thread(extract_video_audio, file_path, ev_dir / "audio.wav")
 
     q_cfg = settings.hiring_config.get("quality", {})
@@ -718,7 +758,9 @@ async def process_case_media_evidence(
         quality["face"] = face_q
         quality["face_detail"] = f_res.quality.model_dump()
         if face_vec is None:
-            if face_reason == "multiple_faces":
+            if face_reason == "embedder_not_loaded":
+                warnings.append("Image saved. Face matching requires human review.")
+            elif face_reason == "multiple_faces":
                 warnings.append("Multiple faces detected — only the candidate should appear.")
             elif face_reason == "no_face":
                 warnings.append(
@@ -736,12 +778,13 @@ async def process_case_media_evidence(
     transcript_text = ""
     base_min_speech = float(q_cfg.get("min_speech_seconds", 3.0))
     step_min_speech = (
-        min(base_min_speech, 2.5)
-        if kind in ("presence_phrase", "presence")
-        else base_min_speech
+        min(base_min_speech, 2.5) if kind in ("presence_phrase", "presence") else base_min_speech
     )
     if wav_path is not None and wav_path.exists():
-        if registry.audio_model is not None:
+        v_rep = None
+        if registry.compact is not None:
+            v_rep = await asyncio.to_thread(registry.compact.audio, wav_path)
+        elif registry.audio_model is not None:
             labels = settings.audio_labels
             v_rep = await asyncio.to_thread(
                 score_audio_windows,
@@ -752,20 +795,19 @@ async def process_case_media_evidence(
                 int(labels.get("real_index", 0)),
                 int(labels.get("fake_index", 1)),
             )
-            if v_rep.status == "ok" and v_rep.score is not None:
-                v_flagged = bool(v_rep.score >= 0.75)
-                detectors.append(
-                    {
-                        "id": "voice_detector",
-                        "flagged": v_flagged,
-                        "score": v_rep.score,
-                    }
+        if v_rep is not None and v_rep.status == "ok" and v_rep.score is not None:
+            v_flagged = bool(v_rep.score >= 0.75)
+            detectors.append(
+                {
+                    "id": "voice_detector",
+                    "flagged": v_flagged,
+                    "score": v_rep.score,
+                }
+            )
+            if v_flagged:
+                warnings.append(
+                    f"Audio examiner flagged synthetic/cloned speech ({round(v_rep.score * 100)}%)."
                 )
-                if v_flagged:
-                    warnings.append(
-                        "Audio examiner flagged synthetic/cloned speech "
-                        f"({round(v_rep.score * 100)}%)."
-                    )
         v_emb = await asyncio.to_thread(registry.ensure_voice_embedder)
         v_res = await asyncio.to_thread(
             extract_voice_embedding,
@@ -778,7 +820,9 @@ async def process_case_media_evidence(
         quality["voice"] = voice_q
         quality["candidate_speech_s"] = v_res.quality.candidate_speech_s
         turns = [t.model_dump() for t in v_res.turns]
-        if voice_vec is None:
+        if v_res.quality.reason == "embedder_not_loaded":
+            warnings.append("Recording saved. Speaker matching requires human review.")
+        elif voice_vec is None:
             warnings.append("No clear speech detected in the audio track.")
         elif voice_q == "low_quality":
             warnings.append(
@@ -804,12 +848,15 @@ async def process_case_media_evidence(
         yaw_ok = True
         if kind in ("presence_phrase", "presence") and expected_phrase:
             if not transcript_text:
+                if registry.compact and settings.transcription_backend == "off" and wav_path:
+                    quality["manual_review"] = True
                 quality["phrase_recall"] = 0.0
                 quality["transcript"] = ""
                 phrase_ok = False
                 warnings.append(
-                    f'Could not recognize the spoken phrase ("{expected_phrase}"). '
-                    "Speak clearly without background noise."
+                    "Phrase saved for human review. Transcription is unavailable."
+                    if settings.transcription_backend == "off"
+                    else "Could not recognize the phrase. Please check your recording."
                 )
             else:
                 phrase_ok, recall = check_spoken_phrase(expected_phrase, transcript_text)
@@ -836,8 +883,13 @@ async def process_case_media_evidence(
                         f"Head turn not detected (yaw movement {yaw_delta:.2f} < 0.10) "
                         "or face missing across video frames."
                     )
+            else:
+                yaw_ok = False
+                quality["manual_review"] = True
+                warnings.append("Head-turn recording saved for human review.")
         presence_ok = phrase_ok and yaw_ok
 
+    await save(conn, file_path)
     rel_media = f"/api/cases/{case['id']}/media/{ev_id}/{file_path.name}"
     await conn.execute(
         """
@@ -928,7 +980,7 @@ async def process_case_media_evidence(
         if did:
             raised_doubts.append({"id": did, "type": "presence_synthetic", "reason": reason})
 
-    if not presence_ok:
+    if not presence_ok and not quality.get("manual_review"):
         reason = f"Presence phrase or head turn in '{label}' could not be verified."
         did = await raise_doubt_dedup(
             conn,
@@ -961,6 +1013,125 @@ async def process_case_media_evidence(
     }
 
 
+def _room_requirements(case: dict[str, Any]) -> list[str]:
+    recipe = json.loads(case["recipe_json"] or "{}")
+    kinds = {b["type"] for st in recipe.get("steps", []) for b in st.get("blocks", [])}
+    required = []
+    if not kinds or "identity_anchor" in kinds:
+        required.extend(["identity_anchor", "selfie"])
+    if not kinds or kinds.intersection({"presence_phrase", "presence_headturn"}):
+        required.extend(["presence_phrase", "presence_headturn"])
+    if not kinds or kinds.intersection({"screening_question", "work_sample", "screening"}):
+        required.append("screening")
+    return required
+
+
+async def _room_progress(conn, case):
+    progress = await (
+        await conn.execute(
+            "SELECT started_at, submitted_at FROM proof_room_progress WHERE case_id = ?",
+            (case["id"],),
+        )
+    ).fetchone()
+    rows = await (
+        await conn.execute(
+            "SELECT DISTINCT kind FROM evidence WHERE case_id = ? "
+            "AND step IN ('anchor', 'selfie', 'presence', 'screening')",
+            (case["id"],),
+        )
+    ).fetchall()
+    saved = {r["kind"] for r in rows}
+    required = _room_requirements(case)
+    return {
+        "started": bool(progress or saved),
+        "submitted": bool(progress and progress["submitted_at"]),
+        "required": required,
+        "saved": sorted(saved),
+        "missing": [k for k in required if k not in saved],
+    }
+
+
+@router.post("/p/{token}/room/start")
+async def start_room(request: Request, token: str):
+    case = await _load_active_case_for_token(request, token)
+    conn = request.app.state.studio_repo.conn
+    await _require_open_room(conn, case)
+    await conn.execute(
+        "INSERT INTO proof_room_progress(case_id, started_at) VALUES (?, ?) "
+        "ON CONFLICT(case_id) DO NOTHING",
+        (case["id"], utc_now_iso()),
+    )
+    await conn.commit()
+    return await _room_progress(conn, case)
+
+
+@router.post("/p/{token}/room/submit")
+async def submit_room(request: Request, token: str):
+    case = await _load_active_case_for_token(request, token)
+    repo = request.app.state.studio_repo
+    conn = repo.conn
+    await _require_passage_consent(conn, case["id"])
+    progress = await _room_progress(conn, case)
+    if progress["submitted"]:
+        return progress
+    if progress["missing"]:
+        raise AppError(
+            code="room_incomplete",
+            message="Some uploads have not been saved.",
+            hint="Finish the missing uploads before submitting.",
+            status_code=409,
+        )
+    if case["stage"] != "proof_room" or case["closed_at"]:
+        raise AppError(
+            code="room_closed",
+            message="This application is no longer collecting proof.",
+            hint="Check your application progress.",
+            status_code=409,
+        )
+    now = utc_now_iso()
+    saved = await conn.execute(
+        """INSERT INTO proof_room_progress(case_id, started_at, submitted_at) VALUES (?, ?, ?)
+           ON CONFLICT(case_id) DO UPDATE SET submitted_at = excluded.submitted_at
+           WHERE proof_room_progress.submitted_at IS NULL""",
+        (case["id"], now, now),
+    )
+    if saved.rowcount:
+        await conn.execute(
+            "UPDATE cases SET stage = 'screen' WHERE id = ? AND stage = 'proof_room'",
+            (case["id"],),
+        )
+        await repo.write_audit(
+            workspace_id=case["workspace_id"],
+            case_id=case["id"],
+            actor=case["candidate_email"],
+            action="proof_room_submitted",
+        )
+    await conn.commit()
+    return await _room_progress(conn, case)
+
+
+def _upload_result(task):
+    if not task.done():
+        return JSONResponse({"complete": False, "processing": True}, status_code=202)
+    result = task.result()
+    if isinstance(result, AppError):
+        raise result
+    return result
+
+
+@router.get("/p/{token}/uploads/{upload_id}")
+async def get_upload_status(request: Request, token: str, upload_id: str):
+    case = await _load_active_case_for_token(request, token)
+    await _require_passage_consent(request.app.state.studio_repo.conn, case["id"])
+    task = request.app.state.proof_uploads.get((case["id"], upload_id))
+    if task is None:
+        raise AppError(
+            "upload_missing", "Upload interrupted. Check your saved steps and retry this file.",
+            status_code=404,
+        )
+    return _upload_result(task)
+
+
 @router.post("/p/{token}/room/{step}", status_code=201)
 async def upload_proof_room_step(
     request: Request,
@@ -971,6 +1142,7 @@ async def upload_proof_room_step(
     label: str | None = Form(default=None),
     phrase: str | None = Form(default=None),
     upload_id: str | None = Form(default=None),
+    background: bool = Form(default=False),
     chunk_index: int = Form(default=0),
     total_chunks: int = Form(default=1),
 ):
@@ -980,8 +1152,46 @@ async def upload_proof_room_step(
     conn = studio_repo.conn
     settings = request.app.state.settings
     registry = request.app.state.registry
-    await _require_passage_consent(conn, case["id"])
+    await _require_open_room(conn, case)
 
+    allowed = {
+        "selfie": {"selfie"},
+        "presence": {"presence_phrase", "presence_headturn", "presence"},
+        "screening": {"screening", "screening_question", "work_sample"},
+    }
+    if (
+        kind == "presence_phrase"
+        and not (phrase or "").strip()
+        and step == "presence"
+        and Path(file.filename or "").suffix.lower() not in IMAGE_EXTS
+    ):
+        raise AppError(
+            code="missing_phrase",
+            message="Wait for the spoken phrase to load.",
+            hint="Reload the phrase and record it again.",
+            status_code=400,
+        )
+    if kind not in allowed.get(step, set()):
+        raise AppError(
+            code="invalid_step",
+            message="Invalid verification upload.",
+            hint="Use the matching upload field.",
+            status_code=400,
+        )
+    if not 0 <= chunk_index < total_chunks <= 300 or (
+        (total_chunks > 1 or background)
+        and not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", upload_id or "")
+    ):
+        raise AppError(
+            code="invalid_chunk",
+            message="Invalid upload part.",
+            hint="Choose the file again.",
+            status_code=400,
+        )
+    jobs = request.app.state.proof_uploads
+    key = (case["id"], upload_id)
+    if background and key in jobs:
+        return _upload_result(jobs[key])
     orig_name = Path(file.filename or f"{step}.webm").name
     ext = Path(orig_name).suffix.lower()
 
@@ -990,8 +1200,7 @@ async def upload_proof_room_step(
             raise AppError(
                 code="wrong_media_type",
                 message=(
-                    "Selfie requires a photo or video of your face — "
-                    "audio files are not accepted."
+                    "Selfie requires a photo or video of your face — audio files are not accepted."
                 ),
                 hint="Upload a PNG/JPG/WEBP photo or short video.",
                 status_code=400,
@@ -1018,8 +1227,14 @@ async def upload_proof_room_step(
                     status_code=400,
                 )
 
-    raw = await file.read()
-    if not raw:
+    if total_chunks > 1 and file.size and file.size > 2 * 1024 * 1024:
+        raise AppError(
+            code="too_large",
+            message="This upload part exceeds 2 MB.",
+            hint="Retry the upload from the verification page.",
+            status_code=413,
+        )
+    if not file.size:
         raise AppError(
             code="empty_file",
             message="Uploaded chunk is empty.",
@@ -1030,9 +1245,10 @@ async def upload_proof_room_step(
     # Handle chunk assembly when total_chunks > 1
     if total_chunks > 1:
         uid = upload_id or str(ULID())
-        cdir = settings.studio_dir / "chunks" / uid
+        cdir = settings.studio_dir / "cases" / case["id"] / "chunks" / kind / uid
         cdir.mkdir(parents=True, exist_ok=True)
-        (cdir / f"part_{chunk_index:04d}").write_bytes(raw)
+        with (cdir / f"part_{chunk_index:04d}").open("wb") as output:
+            await asyncio.to_thread(shutil.copyfileobj, file.file, output)
         parts = sorted(cdir.glob("part_*"))
         if len(parts) < total_chunks:
             return {
@@ -1041,17 +1257,24 @@ async def upload_proof_room_step(
                 "received_chunks": len(parts),
                 "total_chunks": total_chunks,
             }
-        # Assemble cleanly
-        data = b"".join(p.read_bytes() for p in parts)
-        shutil.rmtree(cdir, ignore_errors=True)
-    else:
-        data = raw
-
+        # Copy one chunk at a time. A second full video in RAM can kill a small worker.
     ev_id = f"ev-{str(ULID()).lower()}"
     ev_dir = settings.studio_dir / "cases" / case["id"] / "evidence" / ev_id
     ev_dir.mkdir(parents=True, exist_ok=True)
-    file_path = ev_dir / orig_name
-    file_path.write_bytes(data)
+    file_path = ev_dir / ("original" + ext)
+    if total_chunks > 1:
+
+        def join_parts():
+            with file_path.open("wb") as output:
+                for part in parts:
+                    with part.open("rb") as source:
+                        shutil.copyfileobj(source, output)
+
+        await asyncio.to_thread(join_parts)
+        shutil.rmtree(cdir, ignore_errors=True)
+    else:
+        with file_path.open("wb") as output:
+            await asyncio.to_thread(shutil.copyfileobj, file.file, output)
 
     proof_map = {
         "anchor": "identity",
@@ -1062,37 +1285,60 @@ async def upload_proof_room_step(
     proof = proof_map.get(step, "ability")
     ev_label = label or step.replace("_", " ").title()
 
-    res = await process_case_media_evidence(
-        conn=conn,
-        settings=settings,
-        registry=registry,
-        case=case,
-        ev_id=ev_id,
-        step=step,
-        kind=kind,
-        label=ev_label,
-        proof=proof,
-        file_path=file_path,
-        captured_by=case["candidate_email"],
-        expected_phrase=phrase,
-    )
-
-    if step == "seal":
-        await conn.execute(
-            "UPDATE cases SET stage = 'screen' WHERE id = ? AND stage = 'proof_room'",
-            (case["id"],),
+    async def finalize():
+        res = await process_case_media_evidence(
+            conn=conn,
+            settings=settings,
+            registry=registry,
+            case=case,
+            ev_id=ev_id,
+            step=step,
+            kind=kind,
+            label=ev_label,
+            proof=proof,
+            file_path=file_path,
+            captured_by=case["candidate_email"],
+            expected_phrase=phrase,
         )
-        await conn.commit()
 
-    await studio_repo.write_audit(
-        workspace_id=case["workspace_id"],
-        case_id=case["id"],
-        actor=case["candidate_email"],
-        action="proof_room_step_completed",
-        target=ev_id,
-        detail={"step": step, "kind": kind, "verified": res["verified"]},
-    )
-    return {"complete": True, **res}
+        await studio_repo.write_audit(
+            workspace_id=case["workspace_id"],
+            case_id=case["id"],
+            actor=case["candidate_email"],
+            action="proof_room_step_completed",
+            target=ev_id,
+            detail={"step": step, "kind": kind, "verified": res["verified"]},
+        )
+        return {"complete": True, **res}
+
+    if not background:
+        return await finalize()
+
+    # Let the HTTP request finish before decoding, inference and private storage.
+    # Serialize these memory-intensive jobs on the small Render instance.
+    gate = request.app.state.proof_upload_gate
+
+    async def run():
+        try:
+            async with gate:
+                await _require_open_room(conn, await _load_active_case_for_token(request, token))
+                return await finalize()
+        except AppError as exc:
+            return AppError(exc.code, exc.message, exc.hint, exc.status_code)
+        except Exception:
+            logging.getLogger(__name__).exception("Proof Room processing failed for %s", ev_id)
+            return AppError(
+                "processing_failed", "The server could not finish saving this file. Please retry.",
+                status_code=500,
+            )
+        finally:
+            if getattr(conn, "files", None):
+                await conn.rollback()
+            asyncio.get_running_loop().call_later(600, jobs.pop, key, None)
+
+    if key not in jobs:
+        jobs[key] = asyncio.create_task(run(), name=f"proof-{ev_id}")
+    return _upload_result(jobs[key])
 
 
 @router.get("/p/{token}/journey")
@@ -1127,7 +1373,7 @@ async def get_passage_journey(request: Request, token: str):
         q = json.loads(r["quality_json"] or "{}")
         dets = json.loads(r["detectors_json"] or "[]")
         flagged = any(d.get("flagged") for d in dets)
-        needs_retry = bool(
+        needs_retry = not q.get("manual_review") and bool(
             flagged
             or (r["kind"] == "selfie" and q.get("face") == "unavailable")
             or (r["kind"] in ("presence_phrase", "presence") and q.get("phrase_recall") == 0.0)
@@ -1155,6 +1401,7 @@ async def get_passage_journey(request: Request, token: str):
             "delete_after": case["delete_after"],
         },
         "recipe": json.loads(case["recipe_json"] or "{}"),
+        "room": await _room_progress(conn, case),
         "evidence": evidence_out,
         "doubts": friendly_doubts,
     }
@@ -1317,7 +1564,7 @@ async def get_case_media(
         target = settings.studio_dir / "cases" / case_id / "id" / safe_name
     else:
         target = settings.studio_dir / "cases" / case_id / "evidence" / Path(sub).name / safe_name
-    if not target.exists():
+    if not await restore(conn, target):
         raise AppError(
             code="media_not_found",
             message="Case artifact not found.",

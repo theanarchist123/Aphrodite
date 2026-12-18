@@ -33,6 +33,9 @@ class HiringRepository:
         self.conn = conn
 
     async def next_candidate_ref(self) -> str:
+        if hasattr(self.conn, "pool"):
+            value = await self.conn.pool.fetchval("SELECT nextval('candidate_number')")
+            return f"CAN-{value:04d}"
         rows = await (
             await self.conn.execute("SELECT ref FROM candidates ORDER BY rowid DESC LIMIT 1")
         ).fetchall()
@@ -131,7 +134,8 @@ class HiringRepository:
               method = excluded.method,
               notice_version = excluded.notice_version,
               recorded_by = excluded.recorded_by,
-              recorded_at = CASE WHEN withdrawn_at IS NULL AND excluded.withdrawn_at IS NULL
+              recorded_at = CASE WHEN consents.withdrawn_at IS NULL
+                                  AND excluded.withdrawn_at IS NULL
                                  THEN consents.recorded_at ELSE excluded.recorded_at END,
               withdrawn_at = excluded.withdrawn_at
             """,
@@ -946,6 +950,10 @@ class HiringRepository:
         )
         # ON DELETE CASCADE cleans candidate_stages, embeddings, comparisons, consents, responses;
         # audit_log intentionally has no FK cascade so minimal deletion record remains.
+        from app.db.storage import forget
+        await forget(self.conn, hiring_dir / "candidates" / candidate_id)
+        for sid in scan_ids:
+            await forget(self.conn, scans_dir / sid)
         await self.conn.execute("DELETE FROM candidates WHERE id = ?", (candidate_id,))
         await self.conn.commit()
 

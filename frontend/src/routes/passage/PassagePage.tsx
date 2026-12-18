@@ -61,6 +61,7 @@ export function PassagePage() {
     queryKey: ['passage-journey', token],
     queryFn: async () => (isSample ? SAMPLE_JOURNEY : fetchPassageJourney(token)),
     enabled: Boolean(token),
+    refetchOnMount: 'always',
   })
 
   if (query.isLoading) {
@@ -75,7 +76,8 @@ export function PassagePage() {
     return (
       <Panel title="Journey unavailable">
         <p className="text-sm text-[var(--ink-2)]">
-          We could not open this Passage journey. Please check your link or ask your recruiter.
+          {query.error?.message ?? 'Could not load your application.'}
+          <button className="aph-btn" onClick={() => void query.refetch()}>Try again</button>
         </p>
       </Panel>
     )
@@ -98,12 +100,14 @@ export function PassagePage() {
         </div>
         <div className="flex items-center gap-3">
           <FourPearlRow proofState={c.proof_state} />
-          <Link
+          {query.data.room?.submitted ? (
+            <span role="status" className="text-sm text-[var(--low)]">Submitted for review</span>
+          ) : <Link
             to={`/p/${encodeURIComponent(token)}/room`}
             className="aph-btn primary"
           >
-            Start verification <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+            {query.data.room?.started ? 'Resume verification' : 'Start verification'} <ArrowRight className="w-3.5 h-3.5" />
+          </Link>}
         </div>
       </div>
 

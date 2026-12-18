@@ -110,6 +110,8 @@ class ScanWorker:
                 break
             except Exception as exc:
                 logger.exception("Scan %s failed: %s", job.scan_id, exc)
+                if getattr(self.repo.conn, "files", None):
+                    await self.repo.conn.rollback()
                 await self.repo.mark_failed(job.scan_id, str(exc))
                 self.events.publish(
                     StageEvent(
@@ -257,9 +259,7 @@ class ScanWorker:
 
         hiring_repo = getattr(self, "hiring_repo", None)
         stage_row = (
-            await hiring_repo.get_stage_by_scan_id(job.scan_id)
-            if hiring_repo is not None
-            else None
+            await hiring_repo.get_stage_by_scan_id(job.scan_id) if hiring_repo is not None else None
         )
         if stage_row is not None:
             from app.hiring.pipeline import process_hiring_stage
@@ -276,6 +276,17 @@ class ScanWorker:
                 scan_id=job.scan_id,
             )
 
+        from app.db.storage import save_tree
+
+        await save_tree(self.repo.conn, job.scan_dir)
+        if stage_row is not None:
+            await save_tree(
+                self.repo.conn,
+                self.settings.hiring_dir
+                / "candidates"
+                / stage_row["candidate_id"]
+                / stage_row["id"],
+            )
         await self.repo.save_complete_report(report)
 
         self.events.publish(
@@ -284,8 +295,7 @@ class ScanWorker:
                 status="complete",
                 stage="complete",
                 message=(
-                    f"Complete. Case {job.case_number} ready "
-                    f"({fusion.score}/100 {fusion.tier})."
+                    f"Complete. Case {job.case_number} ready ({fusion.score}/100 {fusion.tier})."
                 ),
                 progress=100,
             )
@@ -318,12 +328,8 @@ class ScanWorker:
 
         if job.media.type == "image":
             with Image.open(job.original_path) as img:
-                extraction = extract_primary_face(
-                    img, landmarker=self.registry.face_landmarker
-                )
-                visual = score_visual(
-                    [img], self.registry, self.settings.synthetic_threshold
-                )
+                extraction = extract_primary_face(img, landmarker=self.registry.face_landmarker)
+                visual = score_visual([img], self.registry, self.settings.synthetic_threshold)
             score = visual.score if visual.score is not None else 0.25
             face = FaceReport(
                 status="ok" if extraction.face_found else "no_face",
@@ -387,9 +393,7 @@ class ScanWorker:
         scam_summary = ScamSummary()
 
         if job.media.type == "image":
-            meta_report, meta_score = analyze_image_metadata(
-                job.original_path, job.created_at
-            )
+            meta_report, meta_score = analyze_image_metadata(job.original_path, job.created_at)
             if (
                 face is not None
                 and extraction is not None
@@ -417,9 +421,7 @@ class ScanWorker:
             logger.info(
                 "Scan %s transcription mode=%s", job.scan_id, self.settings.transcription_backend
             )
-            transcript_report = transcribe_audio_file(
-                audio_wav_path, self.registry, self.settings
-            )
+            transcript_report = transcribe_audio_file(audio_wav_path, self.registry, self.settings)
             logger.info("Scan %s transcription %s", job.scan_id, transcript_report.status)
             if transcript_report.status == "ok" and transcript_report.segments:
                 segs, scam_summary = detect_scam_patterns(transcript_report.segments)

@@ -17,6 +17,9 @@
 
 </div>
 
+**Deploying on Render Free?** Follow the [Supabase setup and migration guide](docs/supabase/README.md) to persist Studio accounts, invitations, progress and media across restarts.
+
+
 <br>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/h01-dark.svg"><img src="docs/assets/h01-light.svg" alt="01 The idea" width="100%"></picture>
@@ -191,7 +194,7 @@ An AI model explains the result (Groq → Gemini → OpenRouter, with a built-in
 ```mermaid
 flowchart LR
     A["🖥 Web app<br/>React"] --> B["⚙️ API<br/>FastAPI"]
-    B --> C[("🗄 SQLite<br/>and files")]
+    B --> C[("Supabase<br/>or local SQLite")]
     B --> D["🧠 Local AI models<br/>faces, voices, speech"]
 ```
 

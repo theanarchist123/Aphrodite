@@ -122,6 +122,8 @@ def resolve_single_proof(
             return "proven"
         return "open"
     if proof == "presence":
+        if any(json.loads(e.get("quality_json") or "{}").get("manual_review") for e in p_evs):
+            return "open"
         if any(e["kind"] in ("presence_phrase", "presence_headturn", "presence") for e in p_evs):
             return "proven"
         return "open"

@@ -357,7 +357,8 @@ async def override_stage_speaker_cluster(
     import asyncio
 
     wav_path = settings.hiring_dir / "candidates" / candidate_id / stage_id / "audio.wav"
-    if not wav_path.exists():
+    from app.db.storage import restore
+    if not await restore(hiring_repo.conn, wav_path):
         raise ValueError("No saved audio track available for this stage.")
 
     q_cfg = settings.hiring_config.get("quality", {})

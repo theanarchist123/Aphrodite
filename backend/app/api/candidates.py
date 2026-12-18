@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from ulid import ULID
 
 from app.db.repository import utc_now_iso
+from app.db.storage import restore, save_tree
 from app.errors import AppError
 from app.hiring.consent import ensure_consent_active
 from app.hiring.embeddings import unpack_vector
@@ -51,7 +52,7 @@ async def compare_uploads(
             status_code=400,
         )
 
-    return await asyncio.to_thread(
+    result = await asyncio.to_thread(
         compare_two_files,
         data_a,
         file_a.filename or "stage_a",
@@ -60,6 +61,11 @@ async def compare_uploads(
         registry,
         settings,
     )
+    conn = request.app.state.repo.conn
+    await save_tree(conn, settings.hiring_dir / "compares" / result.compare_id, comparison=True)
+    if getattr(conn, "files", None):
+        await conn.commit()
+    return result
 
 
 @router.get("/hiring/compare/{compare_id}/{side}/{filename}")
@@ -79,7 +85,7 @@ async def get_compare_media(
     settings = request.app.state.settings
     safe_name = Path(filename).name
     target = settings.hiring_dir / "compares" / compare_id / side / safe_name
-    if not target.exists():
+    if not await restore(request.app.state.repo.conn, target):
         raise AppError(
             code="media_not_found",
             message="Comparison artifact not found.",
@@ -316,12 +322,18 @@ async def compare_candidate_stages(
 
     audio_a = (
         f"/api/candidates/{candidate_id}/media/{sa.id}/audio.wav"
-        if (settings.hiring_dir / "candidates" / candidate_id / sa.id / "audio.wav").exists()
+        if await restore(
+            request.app.state.repo.conn,
+            settings.hiring_dir / "candidates" / candidate_id / sa.id / "audio.wav",
+        )
         else None
     )
     audio_b = (
         f"/api/candidates/{candidate_id}/media/{sb.id}/audio.wav"
-        if (settings.hiring_dir / "candidates" / candidate_id / sb.id / "audio.wav").exists()
+        if await restore(
+            request.app.state.repo.conn,
+            settings.hiring_dir / "candidates" / candidate_id / sb.id / "audio.wav",
+        )
         else None
     )
 
@@ -366,7 +378,7 @@ async def get_candidate_stage_media(
         target = stage_dir / "audio.wav"
     else:
         target = stage_dir / "frames" / safe_name
-    if not target.exists():
+    if not await restore(request.app.state.repo.conn, target):
         raise AppError(
             code="media_not_found",
             message="Stage artifact not found.",

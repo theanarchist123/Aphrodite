@@ -15,6 +15,17 @@ jobs:
     name: Backend (lint + tests)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: aphrodite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +47,7 @@ jobs:
           pip install --upgrade pip
           pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision torchaudio
           pip install \
-            aiosqlite av cryptography exifread fastapi faster-whisper filetype fpdf2 google-genai \
+            aiosqlite "asyncpg>=0.30,<1" av cryptography exifread fastapi faster-whisper filetype fpdf2 google-genai \
             grad-cam httpx imageio-ffmpeg mediapipe "numpy<2.3" opencv-python-headless \
             pillow pydantic pydantic-settings pypdf python-docx python-dotenv python-multipart \
             python-ulid pyyaml rapidocr-onnxruntime soundfile speechbrain sse-starlette starlette timm transformers \
@@ -50,6 +61,8 @@ jobs:
 
       - name: Tests (fast, no model weights needed)
         working-directory: backend
+        env:
+          APHRODITE_TEST_POSTGRES_URL: postgresql://postgres:test-only@127.0.0.1:5432/aphrodite_test
         run: pytest -m "not slow" -q
 
   frontend:
@@ -89,6 +102,17 @@ jobs:
     name: Docker image builds
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: aphrodite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4

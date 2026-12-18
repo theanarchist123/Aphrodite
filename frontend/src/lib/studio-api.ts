@@ -45,8 +45,15 @@ async function parseJson<T>(res: Response): Promise<T> {
 }
 
 export async function fetchMe(): Promise<AuthMeResponse> {
-  const res = await fetch(`${API_BASE}/me`, { credentials: 'include' })
-  return parseJson<AuthMeResponse>(res)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(`${API_BASE}/me`, { credentials: 'include', cache: 'no-store' })
+      return await parseJson<AuthMeResponse>(res)
+    } catch (err) {
+      if (!isGatewayFailure(err) || attempt >= 2) throw err
+      await wait(500 * (attempt + 1))
+    }
+  }
 }
 
 export async function requestMagicLink(payload: {
@@ -342,6 +349,7 @@ export async function fetchPresencePhrase(token: string): Promise<{ phrase: stri
 
 export interface ProofRoomUploadResponse {
   complete: boolean
+  processing?: boolean
   upload_id?: string
   received_chunks?: number
   total_chunks?: number
@@ -361,19 +369,73 @@ export interface ProofRoomUploadResponse {
   proof_state?: ProofStateMap
 }
 
+function wait(ms: number) {
+  return new Promise<void>(resolve => setTimeout(resolve, ms))
+}
+
+function isGatewayFailure(err: unknown) {
+  return err instanceof TypeError ||
+    (err instanceof ApiClientError && [502, 503, 504].includes(err.status))
+}
+
 export async function uploadProofRoomStep(
   token: string,
   step: string,
   formData: FormData,
 ): Promise<ProofRoomUploadResponse> {
-  const res = await fetch(
-    `${API_BASE}/p/${encodeURIComponent(token)}/room/${encodeURIComponent(step)}`,
-    { method: 'POST', body: formData },
-  )
+  const base = `${API_BASE}/p/${encodeURIComponent(token)}`
+  const uploadId = String(formData.get('upload_id'))
+  const finalPart = Number(formData.get('chunk_index')) + 1 === Number(formData.get('total_chunks'))
+  formData.set('background', 'true')
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(`${base}/room/${encodeURIComponent(step)}`, {
+        method: 'POST', body: formData,
+      })
+      const result = await parseJson<ProofRoomUploadResponse>(res)
+      if (!result.processing) return result
+      break
+    } catch (err) {
+      if (!isGatewayFailure(err)) throw err
+      if (finalPart) break
+      if (attempt >= 2) throw err
+      await wait(500 * (attempt + 1))
+    }
+  }
+
+  // A gateway can lose the final response after the server accepted the file.
+  // Check the same upload before asking the candidate to send it again.
+  const deadline = Date.now() + 300_000
+  let missing = 0
+  while (Date.now() < deadline) {
+    await wait(1500)
+    try {
+      const res = await fetch(`${base}/uploads/${encodeURIComponent(uploadId)}`, { cache: 'no-store' })
+      const result = await parseJson<ProofRoomUploadResponse>(res)
+      if (!result.processing) return result
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === 'upload_missing' && ++missing < 3) continue
+      if (!isGatewayFailure(err)) throw err
+    }
+  }
+  throw new Error('Processing is taking longer than expected. Refresh to check your saved steps.')
+}
+
+export interface RoomProgress {
+  started: boolean
+  submitted: boolean
+  required: string[]
+  saved: string[]
+  missing: string[]
+}
+
+export async function updateRoom(token: string, action: 'start' | 'submit'): Promise<RoomProgress> {
+  const res = await fetch(`${API_BASE}/p/${encodeURIComponent(token)}/room/${action}`, { method: 'POST' })
   return parseJson(res)
 }
 
 export interface PassageJourneyResponse {
+  room?: RoomProgress
   case: {
     id: string
     ref: string

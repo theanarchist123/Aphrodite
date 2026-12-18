@@ -34,6 +34,7 @@ export interface StudioUser {
 }
 
 export interface AuthMeResponse {
+  storage?: string
   user: StudioUser
   workspace: Workspace
   role: WorkspaceRole

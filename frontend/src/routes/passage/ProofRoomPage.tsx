@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { humanize } from '@/lib/format'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   Camera,
@@ -17,7 +17,8 @@ import { FourPearlRow } from '@/components/studio/ProofGlyph'
 import { Panel } from '@/components/ui/Panel'
 import {
   confirmMaskedId,
-  fetchPassageLanding,
+  fetchPassageJourney,
+  updateRoom,
   fetchPresencePhrase,
   maskIdCard,
   uploadProofRoomStep,
@@ -72,14 +73,19 @@ async function uploadChunked(
     }
     lastRes = await uploadProofRoomStep(token, step, fd)
   }
-  return lastRes!
+  if (!lastRes?.complete || !lastRes.evidence_id) {
+    throw new Error('The server did not confirm the upload. Please retry.')
+  }
+  return lastRes
 }
 
 function VerificationOutcomeBanner({
   error,
   result,
   okLabel,
+  restored,
 }: {
+  restored?: boolean
   error?: string | null
   result?: ProofRoomUploadResponse | null
   okLabel: string
@@ -92,13 +98,13 @@ function VerificationOutcomeBanner({
       >
         <ShieldAlert className="w-4 h-4 text-[var(--crit)] shrink-0 mt-0.5" />
         <div>
-          <div className="font-medium text-[var(--crit)]">Upload rejected</div>
+          <div className="font-medium text-[var(--crit)]">Upload not confirmed</div>
           <p className="text-[var(--ink-2)] mt-0.5">{error}</p>
         </div>
       </div>
     )
   }
-  if (!result) return null
+  if (!result) return restored ? <p className="text-sm">Previously saved for review.</p> : null
 
   const warnings = result.warnings ?? []
   const doubts = result.doubts ?? []
@@ -138,7 +144,7 @@ function VerificationOutcomeBanner({
     >
       <div className="flex items-center gap-2 font-medium text-[var(--high)]">
         <AlertTriangle className="w-4 h-4 shrink-0" />
-        <span>Checks flagged issues with this upload — please review and retry if needed</span>
+        <span>Upload saved for review. Check the details below.</span>
       </div>
       {warnings.length > 0 && (
         <ul className="list-disc pl-5 flex flex-col gap-1 text-[var(--ink-2)]">
@@ -171,9 +177,19 @@ export function ProofRoomPage() {
   const { token = '' } = useParams<{ token: string }>()
   const isSample = token.startsWith('sample_')
 
-  const [step, setStep] = useState<RoomStep>('tuning')
-  const [lightLevel, setLightLevel] = useState<'checking' | 'ready'>('checking')
-  const [micLevel, setMicLevel] = useState(0)
+  return <ProofRoom key={token} token={token} isSample={isSample} />
+}
+
+function ProofRoom({ token, isSample }: { token: string; isSample: boolean }) {
+  const qc = useQueryClient()
+  const [selected, setStep] = useState<RoomStep | null>(null)
+  const [started, setStarted] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [readError, setReadError] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [lightLevel, setLightLevel] = useState('Not tested')
+  const [micStatus, setMicStatus] = useState('Not tested')
   const [camNote, setCamNote] = useState('')
   const streamRef = useRef<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -205,9 +221,12 @@ export function ProofRoomPage() {
     handover: 'open',
   })
 
-  const landingQuery = useQuery({
-    queryKey: ['passage-landing', token],
-    queryFn: () => fetchPassageLanding(token),
+  const journey = useQuery({
+    queryKey: ['passage-journey', token],
+    queryFn: () => fetchPassageJourney(token),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    staleTime: 0,
     enabled: Boolean(token) && !isSample,
   })
 
@@ -217,12 +236,13 @@ export function ProofRoomPage() {
       if (isSample) return { phrase: 'Copper lanterns steady the harbour.' }
       return fetchPresencePhrase(token)
     },
-    enabled: Boolean(token),
+    enabled: isSample || Boolean(journey.data?.room?.required.includes('presence_phrase') && !journey.data.room.submitted),
+    staleTime: Infinity,
   })
 
   const recipeBlocks = useMemo(
-    () => (landingQuery.data?.recipe?.steps ?? []).flatMap((st) => st.blocks ?? []),
-    [landingQuery.data],
+    () => (journey.data?.recipe?.steps ?? []).flatMap((st) => st.blocks ?? []),
+    [journey.data],
   )
   const hasHeadTurnRequirement = useMemo(
     () =>
@@ -242,24 +262,31 @@ export function ProofRoomPage() {
   async function runHardwareTuning() {
     if (!navigator.mediaDevices?.getUserMedia) {
       setCamNote('Browser camera preview unavailable here; direct file upload is enabled.')
-      setLightLevel('ready')
-      setMicLevel(64)
+      setLightLevel('Unavailable')
+      setMicStatus('Unavailable')
       return
     }
+    setTesting(true)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+      if (!videoRef.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = stream
       if (videoRef.current) {
         videoRef.current.srcObject = stream
       }
-      setLightLevel('ready')
-      setMicLevel(78)
-      setCamNote('Camera framing & microphone ready.')
+      setLightLevel(stream.getVideoTracks().length ? 'Connected' : 'Unavailable')
+      setMicStatus(stream.getAudioTracks().length ? 'Connected' : 'Unavailable')
+      setCamNote('Check the preview and confirm that your camera and microphone are connected.')
     } catch {
       setCamNote('Camera/mic permission skipped — you can still upload files for every step.')
-      setLightLevel('ready')
-      setMicLevel(50)
+      setLightLevel('Skipped')
+      setMicStatus('Skipped')
+    } finally {
+      setTesting(false)
     }
   }
 
@@ -320,14 +347,18 @@ export function ProofRoomPage() {
       })
     },
     onSuccess: (res) => {
+      setStep('anchor')
       setIdConfirmData(res)
       setRawB64('')
+      maskMut.reset()
       setProofState(res.proof_state)
+      invalidate()
     },
   })
 
   const stepUploadMut = useMutation({
     mutationFn: async (args: { slot: UploadSlot; file: File }) => {
+      setStep(step)
       setSlotErrors((prev) => ({ ...prev, [args.slot]: null }))
       if (isSample) {
         const next = { ...proofState }
@@ -369,14 +400,83 @@ export function ProofRoomPage() {
     },
     onSuccess: (res, vars) => {
       if (res.proof_state) setProofState(res.proof_state)
+      invalidate()
       setSlotResults((prev) => ({ ...prev, [vars.slot]: res }))
       setSlotErrors((prev) => ({ ...prev, [vars.slot]: null }))
     },
     onError: (err, vars) => {
       const msg = err instanceof Error ? err.message : 'Upload verification failed.'
       setSlotErrors((prev) => ({ ...prev, [vars.slot]: msg }))
+      if (!isSample) void journey.refetch()
     },
   })
+
+  function invalidate() {
+    void qc.invalidateQueries({ queryKey: ['passage-journey', token], refetchType: 'none' })
+  }
+
+  const advance = useMutation({
+    mutationFn: async (action: 'start' | 'submit') => {
+      if (!isSample) {
+        const progress = await updateRoom(token, action)
+        if (action === 'submit' && !progress.submitted) throw new Error('Submission was not confirmed.')
+      }
+      return action
+    },
+    onError: () => { void journey.refetch() },
+    onSuccess: (action) => {
+      if (action === 'start') setStarted(true)
+      else {
+        setSubmitted(true)
+        qc.setQueryData<Awaited<ReturnType<typeof fetchPassageJourney>>>(['passage-journey', token], (previous) =>
+          previous?.room ? { ...previous, room: { ...previous.room, submitted: true } } : previous)
+      }
+      setStep(action === 'start' ? steps[1]!.id : null)
+      invalidate()
+      void qc.invalidateQueries({ queryKey: ['passage-landing', token] })
+    },
+  })
+  const room = journey.data?.room
+  const steps = STEP_LABELS.filter(({ id }) => {
+    if (!room || id === 'tuning' || id === 'sealed') return true
+    return room.required.includes({ anchor: 'identity_anchor', presence: 'presence_phrase', screening: 'screening' }[id])
+  })
+  const busy = testing || reading || maskMut.isPending || confirmIdMut.isPending ||
+    stepUploadMut.isPending || advance.isPending
+  const saved = (kind: string) => Boolean(room?.saved.includes(kind))
+  const done = (slot: UploadSlot, kind: string) =>
+    !slotErrors[slot] && (slotResults[slot]?.complete || saved(kind))
+  const idSaved = idConfirmData?.saved || (!rawB64 && saved('identity_anchor'))
+  const complete: Record<RoomStep, boolean> = {
+    tuning: Boolean(started || room?.started),
+    anchor: Boolean(idSaved && done('selfie', 'selfie')),
+    presence: Boolean(done('phrase', 'presence_phrase') && done('headturn', 'presence_headturn')),
+    screening: Boolean(done('screening', 'screening')),
+    sealed: Boolean(submitted || room?.submitted),
+  }
+  const last = steps[steps.length - 2]!.id
+  const firstMissing = steps.find(({ id }) => !complete[id])?.id
+  const resume = firstMissing && firstMissing !== 'sealed' ? firstMissing : last
+  const step = complete.sealed ? 'sealed' : selected ?? resume
+  const next = steps[steps.findIndex((item) => item.id === step) + 1]
+  const continueLabel = next?.id === 'sealed' ? 'Submit for review' :
+    next?.id === 'anchor' ? 'Continue to ID and selfie →' :
+    next?.id === 'presence' ? 'Continue to Presence →' : 'Continue to Screening →'
+  function goNext() {
+    if (busy || !next) return
+    if (step === 'tuning' && !complete.tuning && last !== 'tuning') advance.mutate('start')
+    else if (next.id === 'sealed') advance.mutate('submit')
+    else setStep(next.id)
+  }
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+  }, [step])
+  const activeSlot = stepUploadMut.isPending ? stepUploadMut.variables.slot : null
+  const message = activeSlot ? 'Uploading and checking your file. Please keep this page open.' :
+    advance.isPending ? 'Saving progress…' : testing ? 'Waiting for camera and microphone…' : 'Processing your ID…'
 
   const previewWarnings = useMemo(() => {
     if (!preview) return []
@@ -390,6 +490,14 @@ export function ProofRoomPage() {
     return list
   }, [preview, docType])
 
+  if (!isSample && !journey.data) {
+    if (journey.isLoading) return <p role="status">Restoring your saved uploads…</p>
+    return <Panel title="Could not load your progress">
+      <p role="alert">{journey.error?.message ?? 'Connection interrupted.'}</p>
+      <button className="aph-btn" onClick={() => void journey.refetch()}>Try again</button>
+    </Panel>
+  }
+  const state = idConfirmData || Object.keys(slotResults).length ? proofState : journey.data?.case.proof_state ?? proofState
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -399,13 +507,13 @@ export function ProofRoomPage() {
           </p>
           <h1 className="font-display text-3xl text-[var(--ink)]">Verify your identity</h1>
         </div>
-        <FourPearlRow proofState={proofState} />
+        <FourPearlRow proofState={state} />
       </div>
 
       {recipeBlocks.length > 0 && (
         <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] px-4 py-3 text-xs text-[var(--ink-2)] flex flex-wrap items-center gap-2">
           <span className="font-mono uppercase tracking-wider text-[var(--ink-3)]">
-            Required for {landingQuery.data?.case.role_title}:
+            Required for {journey.data?.case.role_title}:
           </span>
           {recipeBlocks
             .filter((b) => b.type !== 'live_interview' && b.type !== 'day_one_check')
@@ -420,22 +528,34 @@ export function ProofRoomPage() {
         </div>
       )}
 
+      {!busy && step !== 'sealed' && step !== 'tuning' && !complete[step] && (
+        <p className="text-sm text-[var(--ink-2)]">
+          {step === 'anchor' ? 'Confirm the masked ID and upload a selfie to continue.' :
+            step === 'presence' ? 'Save both the spoken phrase and head-turn recording to continue.' :
+            'Upload your screening answer before submitting.'}
+        </p>
+      )}
+      {busy && <p role="status" className="text-sm">{message}</p>}
+      {advance.isError && <p role="alert">{advance.error.message}</p>}
+      {readError && <p role="alert">{readError}</p>}
+      <fieldset disabled={busy} aria-busy={busy} className="flex min-w-0 flex-col gap-6 border-0 p-0 disabled:opacity-70">
       {/* Stepper */}
       <nav aria-label="Proof Room steps">
-        <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${STEP_LABELS.length}, minmax(0, 1fr))` }}>
+        <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
           <span className="absolute left-[10%] right-[10%] top-[15px] h-[2px] bg-[var(--line-2)]" />
           <span
             className="absolute left-[10%] top-[15px] h-[2px] bg-[linear-gradient(90deg,var(--accent),var(--accent-2))] transition-[width] duration-700"
-            style={{ width: `${(STEP_LABELS.findIndex((x) => x.id === step) / (STEP_LABELS.length - 1)) * 80}%` }}
+            style={{ width: `${(steps.findIndex((x) => x.id === step) / (steps.length - 1)) * 80}%` }}
           />
-          {STEP_LABELS.map((item, idx) => {
-            const cur = STEP_LABELS.findIndex((x) => x.id === step)
+          {steps.map((item, idx) => {
+            const cur = steps.findIndex((x) => x.id === step)
             const active = item.id === step
             const done = idx < cur
             return (
               <li key={item.id} className="relative flex flex-col items-center gap-2">
                 <button
                   type="button"
+                  disabled={complete.sealed || item.id === 'sealed' || idx > steps.findIndex((x) => x.id === resume)}
                   onClick={() => setStep(item.id)}
                   className="group flex flex-col items-center gap-2"
                   aria-current={active ? 'step' : undefined}
@@ -488,7 +608,7 @@ export function ProofRoomPage() {
               <div className="flex flex-col gap-2 text-xs font-mono">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-[var(--ink-2)]">
-                    <Camera className="w-3.5 h-3.5" /> Lighting & framing
+                    <Camera className="w-3.5 h-3.5" /> Camera preview
                   </span>
                   <span className="text-[var(--low)]">{lightLevel.toUpperCase()}</span>
                 </div>
@@ -496,7 +616,7 @@ export function ProofRoomPage() {
                   <span className="flex items-center gap-1.5 text-[var(--ink-2)]">
                     <Mic className="w-3.5 h-3.5" /> Microphone check
                   </span>
-                  <span className="text-[var(--ink)]">{micLevel}%</span>
+                  <span className="text-[var(--ink)]">{micStatus}</span>
                 </div>
               </div>
 
@@ -512,10 +632,10 @@ export function ProofRoomPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep('anchor')}
+                  onClick={goNext} disabled={busy}
                   className="aph-btn primary"
                 >
-                  Continue to ID and selfie →
+                  {continueLabel}
                 </button>
               </div>
             </div>
@@ -563,10 +683,21 @@ export function ProofRoomPage() {
                   onChange={async (e) => {
                     const f = e.target.files?.[0]
                     if (!f) return
-                    const b64 = await fileToBase64(f)
-                    setRawB64(b64)
+                    e.currentTarget.value = ''
+                    setReading(true)
+                    setReadError('')
+                    setPreview(null)
                     setIdConfirmData(null)
-                    maskMut.mutate({ b64, boxes: manualBoxes, last4: manualLast4 })
+                    setManualLast4('')
+                    try {
+                      const b64 = await fileToBase64(f)
+                      setRawB64(b64)
+                      maskMut.mutate({ b64, boxes: manualBoxes })
+                    } catch {
+                      setReadError('Could not read that ID photo. Choose the file again.')
+                    } finally {
+                      setReading(false)
+                    }
                   }}
                 />
               </label>
@@ -689,7 +820,7 @@ export function ProofRoomPage() {
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        disabled={confirmIdMut.isPending || (!preview.mask_verified && !manualBand)}
+                        disabled={idConfirmData?.saved || confirmIdMut.isPending || (!preview.mask_verified && !manualBand)}
                         onClick={() => confirmIdMut.mutate()}
                         className="aph-btn primary"
                       >
@@ -725,6 +856,7 @@ export function ProofRoomPage() {
               </div>
             )}
 
+            {saved('identity_anchor') && !preview && <p>Masked ID previously saved.</p>}
             {/* Live Selfie upload */}
             <div className="pt-4 border-t border-[var(--line)] flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -736,7 +868,7 @@ export function ProofRoomPage() {
                 </div>
                 <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer hover:border-[var(--accent)]">
                   <Upload className="w-4 h-4" />
-                  <span>{stepUploadMut.isPending ? 'Checking Selfie…' : 'Upload Selfie (Image/Video)'}</span>
+                  <span>{activeSlot === 'selfie' ? 'Checking Selfie…' : 'Upload Selfie (Image/Video)'}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,video/*"
@@ -752,6 +884,7 @@ export function ProofRoomPage() {
               <VerificationOutcomeBanner
                 error={slotErrors.selfie}
                 result={slotResults.selfie}
+                  restored={saved('selfie')}
                 okLabel="Selfie face verified & saved"
               />
             </div>
@@ -759,10 +892,10 @@ export function ProofRoomPage() {
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setStep('presence')}
+                onClick={goNext} disabled={busy || !complete[step]}
                 className="aph-btn primary"
               >
-                Continue to Presence →
+                {continueLabel}
               </button>
             </div>
           </div>
@@ -776,6 +909,7 @@ export function ProofRoomPage() {
           note="Verifies a live human speaking an unguessable phrase and/or natural head movement"
         >
           <div className="flex flex-col gap-6">
+            {phraseQuery.isError && <button type="button" onClick={() => void phraseQuery.refetch()}>Retry loading phrase</button>}
             {/* 3A: Spoken Phrase */}
             <div className="rounded-xl border border-[var(--line)] bg-[var(--bg-soft)] p-4 flex flex-col gap-4">
               <div className="rounded-xl border border-[var(--seam)]/40 bg-[var(--seam)]/10 p-4 text-center">
@@ -799,10 +933,11 @@ export function ProofRoomPage() {
                 <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs cursor-pointer hover:border-[var(--accent)]">
                   <Upload className="w-4 h-4" />
                   <span>
-                    {stepUploadMut.isPending ? 'Analyzing Speech…' : 'Upload Phrase Audio/Video'}
+                    {activeSlot === 'phrase' ? 'Analyzing Speech…' : 'Upload Phrase Audio/Video'}
                   </span>
                   <input
                     type="file"
+                    disabled={!phraseQuery.data?.phrase}
                     accept="audio/*,video/*"
                     className="hidden"
                     onChange={(e) => {
@@ -817,6 +952,7 @@ export function ProofRoomPage() {
               <VerificationOutcomeBanner
                 error={slotErrors.phrase}
                 result={slotResults.phrase}
+                  restored={saved('presence_phrase')}
                 okLabel="Spoken phrase & voice verified"
               />
             </div>
@@ -837,7 +973,7 @@ export function ProofRoomPage() {
                   <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] text-xs cursor-pointer hover:border-[var(--accent)]">
                     <Upload className="w-4 h-4" />
                     <span>
-                      {stepUploadMut.isPending ? 'Checking Video…' : 'Upload Head-Turn Video'}
+                      {activeSlot === 'headturn' ? 'Checking Video…' : 'Upload Head-Turn Video'}
                     </span>
                     <input
                       type="file"
@@ -855,6 +991,7 @@ export function ProofRoomPage() {
                 <VerificationOutcomeBanner
                   error={slotErrors.headturn}
                   result={slotResults.headturn}
+                  restored={saved('presence_headturn')}
                   okLabel="Head turn & face match verified"
                 />
               </div>
@@ -863,10 +1000,10 @@ export function ProofRoomPage() {
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setStep('screening')}
+                onClick={goNext} disabled={busy || !complete[step]}
                 className="aph-btn primary"
               >
-                Continue to Screening →
+                {continueLabel}
               </button>
             </div>
           </div>
@@ -888,7 +1025,7 @@ export function ProofRoomPage() {
               <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--line)] bg-[var(--bg-soft)] text-xs cursor-pointer hover:border-[var(--accent)]">
                 <Upload className="w-4 h-4" />
                 <span>
-                  {stepUploadMut.isPending ? 'Verifying Recording…' : 'Upload Screening Video/Audio'}
+                  {activeSlot === 'screening' ? 'Verifying Recording…' : 'Upload Screening Video/Audio'}
                 </span>
                 <input
                   type="file"
@@ -905,15 +1042,16 @@ export function ProofRoomPage() {
             <VerificationOutcomeBanner
               error={slotErrors.screening}
               result={slotResults.screening}
+                  restored={saved('screening')}
               okLabel="Screening recording verified & saved"
             />
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setStep('sealed')}
+                onClick={goNext} disabled={busy || !complete[step]}
                 className="aph-btn primary"
               >
-                Seal & Review Proof Status →
+                {continueLabel}
               </button>
             </div>
           </div>
@@ -923,15 +1061,15 @@ export function ProofRoomPage() {
       {/* Step 5: Sealed */}
       {step === 'sealed' && (
         <Panel
-          title="Proof Room Sealed"
+          title="Submission received"
           note="Thank you — everything recorded is visible on your Application progress"
         >
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3 text-sm text-[var(--ink)]">
               <Sparkles className="w-5 h-5 text-[var(--seam)]" />
-              <span>Your Proof Room submissions are encrypted and linked to your case ledger.</span>
+              <span>Your uploads were saved. The hiring team can review any outstanding checks.</span>
             </div>
-            <FourPearlRow proofState={proofState} />
+            <FourPearlRow proofState={state} />
             <div>
               <Link
                 to={`/p/${encodeURIComponent(token)}/journey`}
@@ -943,6 +1081,7 @@ export function ProofRoomPage() {
           </div>
         </Panel>
       )}
+      </fieldset>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { ApiClientError } from '@/lib/api'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -76,11 +77,17 @@ export function InviteLandingPage() {
     return <div className="py-12 text-center font-mono text-xs text-[var(--ink-3)]">Verifying invitation seal...</div>
   }
 
-  if (query.isError || !query.data) {
+  if (!query.data) {
+    if (!(query.error instanceof ApiClientError && query.error.code === 'invalid_passage_token')) {
+      return <Panel title="Unable to reach the invitation service">
+        <p role="alert">We could not check this link. Please try again shortly.</p>
+        <button className="aph-btn" onClick={() => void query.refetch()}>Try again</button>
+      </Panel>
+    }
     return (
       <Panel title="Invitation not found">
         <p className="text-sm text-[var(--ink-2)]">
-          This invitation link is invalid or has expired. Check the seal code directly on{' '}
+          We could not find this invitation. Please contact the hiring team. Check the seal code directly on{' '}
           <Link to="/seal" className="text-[var(--accent)] underline">
             Seal Check
           </Link>
@@ -91,6 +98,7 @@ export function InviteLandingPage() {
   }
 
   const d = query.data
+  const withdrawnAt = 'withdrawn_at' in d.consent ? d.consent.withdrawn_at : null
   const blocks = d.recipe.steps?.flatMap((st) => st.blocks) ?? []
 
   return (
@@ -146,10 +154,15 @@ export function InviteLandingPage() {
               notice_version: 'v1',
               recorded_by: d.case.candidate_name,
               at: d.consent.at ?? null,
-              withdrawn_at: null,
+              withdrawn_at: withdrawnAt ?? null,
             }}
           />
 
+          {d.consent.recorded && !withdrawnAt ? (
+            <Link to={`/p/${encodeURIComponent(token)}/journey`} className="aph-btn primary self-start">
+              View application progress
+            </Link>
+          ) : <>
           <label className="flex items-start gap-2.5 text-sm text-[var(--ink-2)] cursor-pointer">
             <input
               type="checkbox"
@@ -205,6 +218,8 @@ export function InviteLandingPage() {
           >
             {consentMut.isPending ? 'Recording Consent...' : 'Agree and continue'}
           </button>
+          {consentMut.isError && <p role="alert">{consentMut.error.message}</p>}
+          </>}
         </div>
       </Panel>
 

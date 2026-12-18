@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir --upgrade pip \
   && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
   torch torchvision torchaudio \
   && pip install --no-cache-dir \
-  aiosqlite av cryptography exifread fastapi faster-whisper filetype fpdf2 google-genai \
+  aiosqlite "asyncpg>=0.30,<1" av cryptography exifread fastapi faster-whisper filetype fpdf2 google-genai \
   grad-cam httpx imageio-ffmpeg mediapipe "numpy<2.3" opencv-python-headless \
   pillow pydantic pydantic-settings pypdf python-docx python-dotenv python-multipart \
   python-ulid pyyaml rapidocr-onnxruntime soundfile speechbrain sse-starlette starlette timm transformers \

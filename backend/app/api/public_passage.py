@@ -183,7 +183,8 @@ async def post_passage_consent(
         ON CONFLICT(case_id) DO UPDATE SET
           method = excluded.method,
           notice_version = excluded.notice_version,
-          recorded_at = CASE WHEN withdrawn_at IS NULL AND excluded.withdrawn_at IS NULL
+          recorded_at = CASE WHEN case_consents.withdrawn_at IS NULL
+                                  AND excluded.withdrawn_at IS NULL
                              THEN case_consents.recorded_at ELSE excluded.recorded_at END,
           withdrawn_at = excluded.withdrawn_at,
           items_json = excluded.items_json

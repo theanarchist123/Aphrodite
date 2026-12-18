@@ -30,6 +30,9 @@ class ScanRepository:
         return cur.rowcount
 
     async def next_case_number(self) -> str:
+        if hasattr(self.conn, "pool"):
+            value = await self.conn.pool.fetchval("SELECT nextval('scan_number')")
+            return f"APH-{value:04d}"
         row = await (
             await self.conn.execute(
                 "SELECT case_number FROM scans ORDER BY rowid DESC LIMIT 1"

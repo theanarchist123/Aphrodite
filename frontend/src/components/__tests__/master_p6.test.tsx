@@ -22,6 +22,7 @@ describe('Master Plan P6 Insights UI', () => {
         role: 'owner',
       },
       loading: false,
+      connectionError: false,
       sampleMode: true,
       enterSampleMode: () => {},
       exitSampleMode: async () => {},

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import time
 from datetime import UTC, datetime, timedelta
 
 import aiosqlite
@@ -157,6 +158,10 @@ def test_p2_aadhaar_masking_proof_room_ledger_and_retention(tmp_path):
         )
         assert consent_res.status_code == 200
 
+        room = f"/p/{passage_token}/room"
+        assert client.post(room + "/start").json()["started"]
+        assert client.post(room + "/submit").status_code == 409
+
         # 3. Aadhaar in-memory masking preview: unmasked image MUST NOT touch disk/DB
         aadhaar_bytes = _synthetic_aadhaar_bytes(uid12)
         b64_card = base64.b64encode(aadhaar_bytes).decode("ascii")
@@ -240,6 +245,10 @@ def test_p2_aadhaar_masking_proof_room_ledger_and_retention(tmp_path):
         )
         assert c2.status_code == 201
         assert "evidence_id" in c2.json()
+        progress = client.get(f"/p/{passage_token}/journey").json()["room"]
+        assert set(progress["saved"]) == {"identity_anchor", "selfie"}
+        assert "presence_phrase" in progress["missing"]
+        assert client.post(room + "/submit").status_code == 409
 
         # Presence phrase endpoint
         phrase_res = client.get(f"/p/{passage_token}/presence-phrase")
@@ -486,3 +495,86 @@ def test_p2_wrong_media_and_silent_presence_flagging(tmp_path):
 
         ledger = client.get(f"/cases/{case_id}").json()
         assert "comparisons" in ledger
+
+
+def test_candidate_progress_and_admin_session_survive_restart(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "persist"))
+    settings = Settings(_env_file=None, load_models_on_startup=False)
+    assert settings.db_path.parent == settings.studio_dir.parent == tmp_path / "persist"
+    _restart_flow(settings)
+
+
+def _restart_flow(settings, mailbox=None):
+    with TestClient(create_app(settings)) as client:
+        tok = client.post(
+            "/auth/magic-link",
+            json={"email": "owner@example.com", "name": "Owner", "workspace_name": "Test"},
+        ).json()["dev_token"]
+        if mailbox is not None:
+            assert tok is None
+            assert client.get("/dev/inbox").json() == []
+            tok = mailbox[0].split("token=")[1]
+        login = client.post("/auth/verify", json={"token": tok})
+        assert login.status_code == 200
+        assert "Max-Age=604800" in login.headers["set-cookie"]
+        cookie = client.cookies.get(settings.session_cookie_name)
+        template = ROLE_TEMPLATES[0]
+        payload = {k: template[k] for k in ("title", "team", "location_policy", "requirements")}
+        block = template["recipe"]["steps"][0]["blocks"][2]
+        payload["recipe"] = {"steps": [{"name": "Screen", "id": "s", "blocks": [block]}]}
+        rid = client.post("/roles", json=payload).json()["id"]
+        invite = client.post(
+            f"/roles/{rid}/invites",
+            json={"candidate_name": "Tester", "candidate_email": "candidate@example.com"},
+        ).json()
+        path = "/p/" + invite["passage_token"]
+        assert client.get(path).status_code == 200
+        assert client.get("/me").json()["user"]["email"] == "owner@example.com"
+        client.cookies.clear()
+        assert client.post(path + "/room/submit").status_code == 403
+        assert client.post(path + "/consent", json={}).status_code == 200
+        assert client.post(path + "/room/start").json()["missing"] == ["screening"]
+        assert client.post(path + "/room/submit").status_code == 409
+        data = _synthetic_selfie_bytes()
+        parts = [data[:100], data[100:]]
+
+        def send_part(index):
+            return client.post(
+                path + "/room/screening",
+                files={"file": ("sample.png", parts[index], "image/png")},
+                data={
+                    "kind": "screening", "background": "true", "upload_id": "sample-upload",
+                    "total_chunks": "2", "chunk_index": str(index),
+                },
+            )
+
+        assert send_part(0).json()["received_chunks"] == 1
+        assert send_part(0).json()["received_chunks"] == 1
+        assert send_part(1).status_code == 202
+        status_path = path + "/uploads/sample-upload"
+        deadline = time.monotonic() + 45
+        while (status := client.get(status_path)).status_code == 202:
+            assert time.monotonic() < deadline
+            time.sleep(0.1)
+        assert status.status_code == 200, status.text
+        assert status.json()["complete"]
+        assert send_part(1).json()["evidence_id"] == status.json()["evidence_id"]
+        assert client.post(path + "/room/submit").json()["submitted"]
+        assert client.post(path + "/room/submit").json()["submitted"]
+    if mailbox is not None:
+        import shutil
+        shutil.rmtree(settings.studio_dir)
+    with TestClient(create_app(settings)) as client:
+        assert client.get(path).status_code == 200
+        result = client.get(path + "/journey").json()
+        assert result["room"]["submitted"] and result["room"]["missing"] == []
+        assert result["case"]["stage"] == "screen"
+        assert client.get("/me").status_code == 401
+        client.cookies.set(settings.session_cookie_name, cookie)
+        assert client.get("/me").json()["user"]["email"] == "owner@example.com"
+        detail = client.get("/cases/" + invite["case"]["id"]).json()
+        assert len(detail["evidence"]) == 1
+        assert len([e for e in detail["audit_log"] if e["action"] == "proof_room_submitted"]) == 1
+        if mailbox is not None:
+            media = detail["evidence"][0]["media_path"].removeprefix("/api")
+            assert client.get(media).content == _synthetic_selfie_bytes()

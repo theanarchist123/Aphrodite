@@ -41,6 +41,7 @@ PAN_REGEX = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
 
 _OCR_INSTANCE: Any = None
 
+
 # In-memory short-lived previews (unmasked bytes NEVER touch disk or DB)
 @dataclass
 class PendingIdPreview:
@@ -76,7 +77,13 @@ def _get_ocr():
     if _OCR_INSTANCE is None:
         from rapidocr_onnxruntime import RapidOCR
 
-        _OCR_INSTANCE = RapidOCR()
+        _OCR_INSTANCE = RapidOCR(
+            intra_op_num_threads=1,
+            inter_op_num_threads=1,
+            det_limit_type="max",
+            det_limit_side_len=960,
+            rec_batch_num=1,
+        )
     return _OCR_INSTANCE
 
 
@@ -311,6 +318,9 @@ def mask_id_image_in_memory(
         boxes_norm=boxes_norm,
     )
     _prune_expired_previews()
+    for key, old in list(_PENDING_PREVIEWS.items()):
+        if old.case_id == case_id:
+            _PENDING_PREVIEWS.pop(key, None)
     _PENDING_PREVIEWS[preview_id] = preview
     return preview
 

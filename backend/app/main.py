@@ -3,7 +3,7 @@ import logging
 import shutil
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.actions import router as actions_router
@@ -22,7 +22,9 @@ from app.api.studio_doubts import router as studio_doubts_router
 from app.api.studio_insights import router as studio_insights_router
 from app.api.studio_roles import router as studio_roles_router
 from app.db.database import Database
+from app.db.postgres import Postgres
 from app.db.repository import ScanRepository
+from app.db.storage import Storage, forget
 from app.errors import AppError, app_error_handler
 from app.pipeline.events import EventBus
 from app.pipeline.orchestrator import ScanWorker
@@ -47,10 +49,26 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.settings = settings
+        if settings.storage_status == "ephemeral":
+            logging.warning(
+                "Studio storage appears ephemeral. Configure Supabase or a persistent disk "
+                "to keep invitations, sessions and evidence across restarts."
+            )
         app.state.registry = create_registry(settings)
 
-        db = Database(settings.db_path)
+        db = (
+            Postgres(settings.supabase_db_url)
+            if settings.cloud_storage
+            else Database(settings.db_path)
+        )
         conn = await db.connect()
+        if isinstance(db, Postgres):
+            try:
+                db.files = Storage(settings, db)
+                await db.files.initialize()
+            except BaseException:
+                await db.close()
+                raise
         repo = ScanRepository(conn)
         await repo.recover_interrupted_scans()
 
@@ -64,7 +82,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         dev_sender = DevEmailSender(conn)
         email_sender = (
             SmtpEmailSender(settings, dev_sender)
-            if settings.smtp_host.strip()
+            if settings.cloud_storage or settings.smtp_host.strip()
             else dev_sender
         )
 
@@ -76,6 +94,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             events=events,
         )
         worker.hiring_repo = hiring_repo
+        app.state.proof_uploads = {}
+        app.state.proof_upload_gate = asyncio.Semaphore(1)
         worker.start()
 
         app.state.db = db
@@ -91,6 +111,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 try:
                     expired = await repo.find_expired_scan_ids(settings.retain_days)
                     for sid in expired:
+                        await forget(conn, settings.scans_dir / sid)
                         await repo.delete_scan(sid)
                         shutil.rmtree(settings.scans_dir / sid, ignore_errors=True)
                     expired_cands = await hiring_repo.find_expired_candidate_ids()
@@ -102,13 +123,17 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                             actor="retention_worker",
                         )
                     await run_studio_retention(
-                        db.conn,
+                        conn,
                         studio_dir=settings.studio_dir,
                         scans_dir=settings.scans_dir,
                     )
+                    if isinstance(db, Postgres):
+                        await db.files.clean()
                 except asyncio.CancelledError:
                     break
                 except Exception as exc:
+                    if isinstance(db, Postgres):
+                        await db.rollback()
                     logging.getLogger(__name__).warning("Retention cleanup error: %s", exc)
                 await asyncio.sleep(86400)
 
@@ -121,11 +146,21 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 await retention_task
             except asyncio.CancelledError:
                 pass
+            await asyncio.gather(*app.state.proof_uploads.values(), return_exceptions=True)
             await worker.stop()
             app.state.registry.close()
             await db.close()
 
+    async def release_transaction(request: Request):
+        try:
+            yield
+        finally:
+            db = request.app.state.db
+            if isinstance(db, Postgres):
+                await db.rollback()
+
     application = FastAPI(
+        dependencies=[Depends(release_transaction)],
         title=settings.app_name,
         description="Multimodal deepfake detection, forensics, and LLM-powered intelligence API",
         version=settings.app_version,
@@ -164,6 +199,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "service": "Aphrodite Multimodal Deepfake Intelligence API",
             "version": settings.app_version,
             "models_loaded": registry.status(),
+            "storage": settings.storage_status,
             "detector_backend": "onnx" if registry.compact else "native",
             "transcription_backend": settings.transcription_backend,
             "llm_providers": settings.configured_llm_providers(),

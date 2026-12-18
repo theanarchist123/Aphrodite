@@ -19,6 +19,7 @@ from ulid import ULID
 
 from app.api.proof_room import _load_active_case_for_token
 from app.db.repository import utc_now_iso
+from app.db.storage import restore, save
 from app.errors import AppError
 from app.hiring.embeddings import extract_face_embedding, unpack_vector
 from app.hiring.matching import compare_modality_vectors
@@ -398,6 +399,7 @@ async def create_signed_offer(
         body_text=body.body_text.strip(),
         seal_code=seal_code,
     )
+    await save(conn, pdf_path)
     now = utc_now_iso()
     await conn.execute(
         """
@@ -772,7 +774,7 @@ async def export_passage_data_zip(request: Request, token: str):
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("ledger.json", json.dumps(summary, indent=2))
         masked_id = settings.studio_dir / "cases" / case["id"] / "id" / "masked_id.png"
-        if masked_id.exists():
+        if await restore(conn, masked_id):
             zf.write(masked_id, arcname="masked_id.png")
     return Response(
         content=buf.getvalue(),
@@ -809,7 +811,7 @@ async def download_offer_pdf(
 ):
     await _get_ws_case(ctx.repo.conn, case_id, ctx.workspace.id)
     pdf_path = request.app.state.settings.studio_dir / "cases" / case_id / "offer" / "offer.pdf"
-    if not pdf_path.exists():
+    if not await restore(ctx.repo.conn, pdf_path):
         raise AppError(
             code="offer_not_found",
             message="Signed offer PDF not found.",

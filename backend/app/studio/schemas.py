@@ -45,6 +45,7 @@ class MembershipOut(BaseModel):
 
 
 class AuthMeResponse(BaseModel):
+    storage: str = "local"
     user: UserOut
     workspace: WorkspaceOut
     role: WorkspaceRole

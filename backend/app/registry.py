@@ -118,6 +118,8 @@ class ModelRegistry:
             self.face_landmarker = None
 
     def ensure_face_embedder(self) -> Any:
+        if self.compact is not None:
+            return None  # Avoid downloading a second PyTorch stack during candidate uploads.
         if self.face_embedder is not None:
             return self.face_embedder
         try:
@@ -131,6 +133,8 @@ class ModelRegistry:
         return self.face_embedder
 
     def ensure_voice_embedder(self, cache_dir: str | None = None) -> Any:
+        if self.compact is not None:
+            return None  # Avoid downloading a second PyTorch stack during candidate uploads.
         if self.voice_embedder is not None:
             return self.voice_embedder
         try:

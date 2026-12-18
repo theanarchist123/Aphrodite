@@ -265,8 +265,11 @@ async def create_role_invite(
             status_code=400,
         )
 
-    cnt_row = await (await ctx.repo.conn.execute("SELECT COUNT(*) AS c FROM cases")).fetchone()
-    next_num = int(cnt_row["c"]) + 101
+    if hasattr(ctx.repo.conn, "pool"):
+        next_num = await ctx.repo.conn.pool.fetchval("SELECT nextval('case_number')")
+    else:
+        cnt_row = await (await ctx.repo.conn.execute("SELECT COUNT(*) AS c FROM cases")).fetchone()
+        next_num = int(cnt_row["c"]) + 101
     case_ref = f"CASE-{next_num:04d}"
     case_id = f"case-{str(ULID()).lower()}"
     raw_passage_token = generate_token(24)

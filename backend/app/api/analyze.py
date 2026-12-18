@@ -7,6 +7,7 @@ from sse_starlette.sse import EventSourceResponse
 from ulid import ULID
 
 from app.db.repository import utc_now_iso
+from app.db.storage import forget
 from app.errors import AppError
 from app.pipeline.media_io import ingest_stream
 from app.pipeline.orchestrator import ScanJob
@@ -151,6 +152,7 @@ async def delete_scan(request: Request, scan_id: str):
     settings = request.app.state.settings
     repo = request.app.state.repo
 
+    await forget(repo.conn, settings.scans_dir / scan_id)
     deleted = await repo.delete_scan(scan_id)
     if not deleted:
         raise AppError(

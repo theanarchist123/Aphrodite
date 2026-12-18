@@ -10,6 +10,7 @@ from ulid import ULID
 
 from app.api.proof_room import process_case_media_evidence
 from app.db.repository import utc_now_iso
+from app.db.storage import restore, save
 from app.errors import AppError
 from app.studio.auth import StudioContext, require_role
 from app.studio.claims import (
@@ -169,6 +170,7 @@ async def upload_case_resume(
     res_dir.mkdir(parents=True, exist_ok=True)
     txt_path = res_dir / "resume.txt"
     txt_path.write_text(extracted, encoding="utf-8")
+    await save(conn, txt_path)
 
     await conn.execute("UPDATE cases SET resume_path = ? WHERE id = ?", (str(txt_path), case_id))
     await conn.commit()
@@ -196,8 +198,8 @@ async def list_case_claims(
     case = await _ensure_case_in_ws(conn, case_id, ctx.workspace.id)
     resume_text = ""
     if case.get("resume_path"):
-        rp = Path(case["resume_path"])
-        if rp.exists():
+        rp = ctx.repo.settings.studio_dir / "cases" / case_id / "resume" / "resume.txt"
+        if await restore(conn, rp):
             resume_text = rp.read_text(encoding="utf-8", errors="replace")
 
     claims = await _load_claims_with_questions(conn, case_id)
@@ -216,8 +218,12 @@ async def extract_case_claims(
 ):
     conn = ctx.repo.conn
     case = await _ensure_case_in_ws(conn, case_id, ctx.workspace.id)
-    rp = Path(case["resume_path"]) if case.get("resume_path") else None
-    if rp is None or not rp.exists():
+    rp = (
+        ctx.repo.settings.studio_dir / "cases" / case_id / "resume" / "resume.txt"
+        if case.get("resume_path")
+        else None
+    )
+    if rp is None or not await restore(conn, rp):
         raise AppError(
             code="resume_missing",
             message="Upload or paste a résumé before extracting claims.",

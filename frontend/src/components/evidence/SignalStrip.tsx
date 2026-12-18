@@ -24,10 +24,12 @@ export function SignalStrip({ report }: { report: ScanReport }) {
       value: facePct == null ? 'n/a' : facePct >= 100 ? '>99%' : `${facePct}%`,
       pct: facePct ?? 0,
       note:
-        report.face?.status === 'no_face'
+        report.face?.status === 'unavailable'
+          ? 'Visual scoring unavailable.'
+          : report.face?.status === 'no_face'
           ? 'No face detected. Treat this score with extra caution.'
           : report.face?.frames.length
-            ? `${report.face.frames.filter((f) => f.score >= 0.5).length} of ${report.face.frames.length} key frames flagged.`
+            ? `${report.face.frames.filter((f) => f.score != null && f.score >= 0.5).length} of ${report.face.frames.length} key frames flagged.`
             : facePct != null
               ? 'Strongest result from the visual examiners.'
               : 'No visual track in this file.',
@@ -47,9 +49,11 @@ export function SignalStrip({ report }: { report: ScanReport }) {
     {
       label: 'Scam language',
       tier: scamTier,
-      value: String(scamHits),
+      value: report.transcript?.status === 'unavailable' ? 'n/a' : String(scamHits),
       pct: Math.round((report.scam?.score ?? 0) * 100),
-      note: scamHits
+      note: report.transcript?.status === 'unavailable'
+        ? 'No transcript available for scam checks.'
+        : scamHits
         ? 'Social-engineering phrases flagged in transcript.'
         : 'No pressure phrases detected.',
     },

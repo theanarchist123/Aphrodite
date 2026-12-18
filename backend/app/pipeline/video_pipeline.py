@@ -151,7 +151,7 @@ def analyze_video_frames(
         return FaceReport(status="unavailable", score=None)
 
     visual = score_visual([sf.path for sf in sampled], registry, synthetic_threshold)
-    scores = visual.frame_scores if visual.detectors else [0.22 for _ in sampled]
+    scores = visual.frame_scores
 
     frame_entries: list[FrameScore] = []
     for sf, sc in zip(sampled, scores, strict=True):
@@ -159,21 +159,26 @@ def analyze_video_frames(
             FrameScore(
                 index=sf.index,
                 t=sf.timestamp_s,
-                score=round(float(sc), 4),
+                score=round(float(sc), 4) if visual.detectors else None,
                 face_found=sf.face_found,
             )
         )
 
-    peak_pos = max(range(len(frame_entries)), key=lambda i: frame_entries[i].score)
+    peak_pos = max(range(len(scores)), key=scores.__getitem__)
     peak_sf, peak_entry = sampled[peak_pos], frame_entries[peak_pos]
-    agg_score = round(visual.score if visual.score is not None else 0.22, 4)
+    agg_score = round(visual.score, 4) if visual.score is not None else None
 
     # Save top-level thumbnail from peak frame
     thumb_copy = peak_sf.image.copy()
     thumb_copy.thumbnail((480, 480), Image.Resampling.LANCZOS)
     thumb_copy.save(scan_dir / "thumb.webp", format="WEBP", quality=86)
 
-    note = heatmap_note(visual) if visual.detectors else None
+    if not visual.detectors:
+        return FaceReport(
+            status="unavailable", frames=frame_entries,
+            heatmap_note="Visual detectors are not installed on this server.",
+        )
+    note = heatmap_note(visual)
     regions: list[RegionScore] = []
     if registry.image_model is not None and note is None:
         try:

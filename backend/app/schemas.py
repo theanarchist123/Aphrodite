@@ -51,7 +51,7 @@ class MediaInfo(BaseModel):
 class FrameScore(BaseModel):
     index: int
     t: float
-    score: float = Field(ge=0.0, le=1.0)
+    score: float | None = Field(ge=0.0, le=1.0)
     face_found: bool = True
 
 

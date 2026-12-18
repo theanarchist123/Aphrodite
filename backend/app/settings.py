@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import Field
@@ -52,6 +52,16 @@ class Settings(BaseSettings):
     max_video_mb: int = 200
     max_audio_seconds: int = 300
     max_video_seconds: int = 180
+
+    # Render supplies RENDER=true. Never send audio off-host without explicit opt-in.
+    render: bool = False
+    transcription_mode: Literal["auto", "off", "local", "groq"] = "auto"
+
+    @property
+    def transcription_backend(self) -> str:
+        if self.transcription_mode == "auto":
+            return "off" if self.render or not self.load_models_on_startup else "local"
+        return self.transcription_mode
 
     # Whisper
     whisper_model: str = "small"

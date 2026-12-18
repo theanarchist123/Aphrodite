@@ -164,6 +164,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "service": "Aphrodite Multimodal Deepfake Intelligence API",
             "version": settings.app_version,
             "models_loaded": registry.status(),
+            "transcription_backend": settings.transcription_backend,
             "llm_providers": settings.configured_llm_providers(),
             "load_errors": registry.load_errors,
         }

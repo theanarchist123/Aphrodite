@@ -36,7 +36,6 @@ from app.schemas import (
     TimingsMs,
     TranscriptReport,
     VoiceReport,
-    VoiceWindow,
 )
 from app.settings import Settings
 
@@ -364,16 +363,7 @@ class ScanWorker:
                 )
             elif audio_wav_path is not None:
                 voice = VoiceReport(
-                    status="ok",
-                    score=0.22,
-                    windows=[
-                        VoiceWindow(
-                            id="voice-0",
-                            start=0.0,
-                            end=float(job.media.duration_s or 4.0),
-                            score=0.22,
-                        )
-                    ],
+                    status="unavailable", reason="Voice detector is not installed on this server."
                 )
             else:
                 voice = VoiceReport(
@@ -421,9 +411,13 @@ class ScanWorker:
 
         meta_report, meta_score = analyze_av_metadata(job.original_path, job.created_at)
         if audio_wav_path is not None:
+            logger.info(
+                "Scan %s transcription mode=%s", job.scan_id, self.settings.transcription_backend
+            )
             transcript_report = transcribe_audio_file(
                 audio_wav_path, self.registry, self.settings
             )
+            logger.info("Scan %s transcription %s", job.scan_id, transcript_report.status)
             if transcript_report.status == "ok" and transcript_report.segments:
                 segs, scam_summary = detect_scam_patterns(transcript_report.segments)
                 transcript_report.segments = segs

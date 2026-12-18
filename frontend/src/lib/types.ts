@@ -50,7 +50,7 @@ export interface MediaInfo {
 export interface FrameScore {
   index: number
   t: number
-  score: number
+  score: number | null
   face_found: boolean
 }
 

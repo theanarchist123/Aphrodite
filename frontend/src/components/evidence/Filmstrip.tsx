@@ -24,7 +24,8 @@ export function Filmstrip({
 }) {
   if (!frames.length) return null
 
-  const chartPoints = frames.map((f) => ({
+  const scored = frames.filter((f): f is FrameScore & { score: number } => f.score != null)
+  const chartPoints = scored.map((f) => ({
     xLabel: fmtSec(f.t),
     value: Math.round(f.score * 100),
     tooltip: `${fmtSec(f.t)} · frame #${f.index} · score ${Math.round(f.score * 100)}%`,
@@ -34,7 +35,7 @@ export function Filmstrip({
     <Panel
       id="p-frames"
       title="Key-frame timeline & filmstrip"
-      note="Per key frame · dashed line marks 50 · click frame to inspect heatmap"
+      note={!scored.length ? 'Preview only. Visual scoring was unavailable.' : "Per key frame · dashed line marks 50 · click frame to inspect heatmap"}
     >
       <div
         style={{
@@ -48,7 +49,7 @@ export function Filmstrip({
         {frames.map((f) => {
           const isSelected = selectedFrame === f.index
           const tint =
-            f.score >= 0.8
+            f.score == null ? 'var(--line)' : f.score >= 0.8
               ? 'var(--crit)'
               : f.score >= 0.55
                 ? 'var(--high)'
@@ -107,14 +108,14 @@ export function Filmstrip({
                 }}
               />
               <div className="note" style={{ fontSize: 10, marginTop: 2 }}>
-                {fmtSec(f.t)} · {Math.round(f.score * 100)}
+                {fmtSec(f.t)} · {f.score == null ? 'n/a' : Math.round(f.score * 100)}
               </div>
             </button>
           )
         })}
       </div>
 
-      <LineArea
+      {scored.length > 0 && <LineArea
         points={chartPoints}
         maxValue={100}
         ticks={[0, 50, 100]}
@@ -122,10 +123,10 @@ export function Filmstrip({
         color="var(--crit)"
         ariaLabel="Face synthetic score across key frames"
         onSelectIndex={(idx) => {
-          const fr = frames[idx]
+          const fr = scored[idx]
           if (fr) onSelectFrame(fr.index, fr.t)
         }}
-      />
+      />}
     </Panel>
   )
 }

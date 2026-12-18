@@ -98,6 +98,33 @@ async def generate_forensic_verdict(
     settings: Settings,
     breakers: ProviderCircuitBreakers | None = None,
 ) -> tuple[VerdictReport, list[PlaybookAction]]:
+    # A metadata-only scan cannot support an authenticity verdict from an LLM.
+    if (
+        report.media.type == "video"
+        and (report.face is None or report.face.score is None)
+        and (report.voice is None or report.voice.score is None)
+    ):
+        verdict, _ = build_template_report(report)
+        verdict.headline = "Inconclusive"
+        verdict.summary = (
+            "Visual and voice detectors were unavailable. The risk score reflects only "
+            "file metadata and cannot establish whether this video is genuine."
+        )
+        if report.transcript and report.transcript.status == "ok":
+            verdict.summary = (
+                "Visual and voice detectors were unavailable. The risk score reflects "
+                "metadata and transcript checks only. Video authenticity is unknown."
+            )
+            if report.scam and report.scam.score > 0:
+                verdict.summary += " The transcript contains possible scam language."
+        return verdict, [
+            PlaybookAction(
+                title="Verify the original recording",
+                detail="Confirm the source independently before relying on this video.",
+                urgency="today",
+            )
+        ]
+
     allowed_ids, prompt = collect_evidence_and_prompt(report)
     cb = breakers or _BREAKERS
 

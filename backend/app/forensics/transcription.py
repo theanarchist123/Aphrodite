@@ -3,6 +3,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+import httpx
 import numpy as np
 import soundfile as sf
 
@@ -33,13 +34,45 @@ def _get_whisper_model(registry: ModelRegistry, settings: Settings) -> Any:
 
 def has_speech_energy(wav_path: Path, min_rms: float = 0.004) -> bool:
     try:
-        data, _ = sf.read(str(wav_path), dtype="float32")
-        if data.size == 0:
-            return False
-        rms = float(np.sqrt(np.mean(np.square(data))))
-        return rms >= min_rms
+        energy = 0.0
+        count = 0
+        for block in sf.blocks(str(wav_path), blocksize=16384, dtype="float32"):
+            energy += float(np.sum(np.square(block), dtype=np.float64))
+            count += block.size
+        return count > 0 and energy >= count * min_rms**2
     except Exception:
         return False
+
+
+def _groq_transcript(wav_path: Path, settings: Settings) -> TranscriptReport:
+    if not settings.groq_api_key.strip():
+        return TranscriptReport(status="unavailable", reason="Groq transcription is not configured")
+    with wav_path.open("rb") as audio:
+        response = httpx.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+            files={"file": ("audio.wav", audio, "audio/wav")},
+            data={"model": "whisper-large-v3-turbo", "response_format": "verbose_json"},
+            timeout=httpx.Timeout(30, connect=5),
+        )
+    response.raise_for_status()
+    result = response.json()
+    segments = [
+        TranscriptSegment(
+            id=f"seg-{idx}",
+            start=round(float(seg["start"]), 2),
+            end=round(float(seg["end"]), 2),
+            text=seg["text"].strip(),
+        )
+        for idx, seg in enumerate(result["segments"])
+        if seg.get("text", "").strip()
+    ]
+    return TranscriptReport(
+        status="ok" if segments else "unavailable",
+        reason=None if segments else "No spoken words recognized",
+        language=result.get("language"),
+        segments=segments,
+    )
 
 
 def transcribe_audio_file(
@@ -50,6 +83,13 @@ def transcribe_audio_file(
     if not wav_path.exists():
         return TranscriptReport(status="unavailable", reason="Audio file missing")
 
+    backend = settings.transcription_backend
+    if backend == "off":
+        return TranscriptReport(
+            status="unavailable",
+            reason="Transcription and speech-based scam checks are disabled on this server.",
+        )
+
     if not has_speech_energy(wav_path):
         return TranscriptReport(
             status="unavailable",
@@ -57,6 +97,8 @@ def transcribe_audio_file(
         )
 
     try:
+        if backend == "groq":
+            return _groq_transcript(wav_path, settings)
         model = _get_whisper_model(registry, settings)
         segments_iter, info = model.transcribe(
             str(wav_path),
@@ -89,8 +131,8 @@ def transcribe_audio_file(
             segments=segments,
         )
     except Exception as exc:
-        logger.warning("Whisper transcription unavailable: %s", exc)
+        logger.warning("%s transcription unavailable (%s)", backend, type(exc).__name__)
         return TranscriptReport(
             status="unavailable",
-            reason=f"Transcription unavailable: {exc}",
+            reason="Transcription failed. Speech-based scam checks were skipped.",
         )

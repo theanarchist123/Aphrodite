@@ -336,15 +336,20 @@ class ScanWorker:
                 heatmap_note=heatmap_note(visual) if visual.detectors else None,
             )
         elif job.media.type == "video":
+            logger.info("Scan %s sampling video frames", job.scan_id)
             sampled = sample_video_frames(
                 job.original_path,
                 job.scan_dir / "frames",
                 max_frames=32,
                 landmarker=self.registry.face_landmarker,
+                disk_backed=True,
             )
+            logger.info("Scan %s scoring %d video frames", job.scan_id, len(sampled))
             face = analyze_video_frames(
                 sampled, job.scan_dir, self.registry, self.settings.synthetic_threshold
             )
+
+            logger.info("Scan %s finished visual analysis", job.scan_id)
 
         if job.media.type in ("audio", "video"):
             if audio_wav_path is not None and self.registry.audio_model is not None:

@@ -9,7 +9,7 @@ import cv2
 from PIL import Image
 
 from app.detectors.audio_detection import resolve_ffmpeg
-from app.detectors.faces import FaceExtraction, extract_primary_face
+from app.detectors.faces import extract_primary_face
 from app.detectors.image_detection import score_image_batch
 from app.detectors.visual import full_frame_extraction, heatmap_note, score_visual
 from app.forensics.gradcam import generate_gradcam_artifacts
@@ -24,8 +24,16 @@ class SampledFrame:
     index: int
     timestamp_s: float
     path: Path
-    image: Image.Image
-    extraction: FaceExtraction
+    face_found: bool
+    face_box: tuple[int, int, int, int] | None
+    original: Image.Image | None = None
+
+    @property
+    def image(self) -> Image.Image:
+        if self.original is not None:
+            return self.original
+        with Image.open(self.path) as img:
+            return img.convert("RGB")
 
 
 def extract_video_audio(video_path: Path, out_wav: Path) -> Path | None:
@@ -66,9 +74,18 @@ def sample_video_frames(
     frames_dir: Path,
     max_frames: int = 32,
     landmarker: Any | None = None,
+    *,
+    disk_backed: bool = False,
 ) -> list[SampledFrame]:
     frames_dir.mkdir(parents=True, exist_ok=True)
-    cap = cv2.VideoCapture(str(video_path))
+    # Limit FFmpeg decoder buffers on small instances.
+    if disk_backed and hasattr(cv2, "CAP_PROP_N_THREADS"):
+        cap = cv2.VideoCapture(str(video_path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
+    else:
+        cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened() and disk_backed:
+        cap.release()
+        cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise RuntimeError(f"Could not open video file: {video_path}")
 
@@ -93,6 +110,11 @@ def sample_video_frames(
             ok, bgr = cap.read()
             if not ok or bgr is None:
                 continue
+            if disk_backed and max(bgr.shape[:2]) > 960:
+                height, width = bgr.shape[:2]
+                scale = 960 / max(width, height)
+                size = (max(1, round(width * scale)), max(1, round(height * scale)))
+                bgr = cv2.resize(bgr, size, interpolation=cv2.INTER_AREA)
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             pil_img = Image.fromarray(rgb)
 
@@ -109,8 +131,9 @@ def sample_video_frames(
                     index=out_idx,
                     timestamp_s=round(frame_pos / fps, 2),
                     path=frame_path,
-                    image=pil_img,
-                    extraction=extraction,
+                    face_found=extraction.face_found,
+                    face_box=extraction.face_box,
+                    original=None if disk_backed else pil_img,
                 )
             )
         return sampled
@@ -127,7 +150,7 @@ def analyze_video_frames(
     if not sampled:
         return FaceReport(status="unavailable", score=None)
 
-    visual = score_visual([sf.image for sf in sampled], registry, synthetic_threshold)
+    visual = score_visual([sf.path for sf in sampled], registry, synthetic_threshold)
     scores = visual.frame_scores if visual.detectors else [0.22 for _ in sampled]
 
     frame_entries: list[FrameScore] = []
@@ -137,12 +160,12 @@ def analyze_video_frames(
                 index=sf.index,
                 t=sf.timestamp_s,
                 score=round(float(sc), 4),
-                face_found=sf.extraction.face_found,
+                face_found=sf.face_found,
             )
         )
 
-    peak_entry = max(frame_entries, key=lambda f: f.score)
-    peak_sf = sampled[peak_entry.index]
+    peak_pos = max(range(len(frame_entries)), key=lambda i: frame_entries[i].score)
+    peak_sf, peak_entry = sampled[peak_pos], frame_entries[peak_pos]
     agg_score = round(visual.score if visual.score is not None else 0.22, 4)
 
     # Save top-level thumbnail from peak frame
@@ -160,9 +183,11 @@ def analyze_video_frames(
             )
             peak_sf, peak_entry = sampled[cam_pos], frame_entries[cam_pos]
             hm_path = scan_dir / "frames" / f"frame_{peak_entry.index:03d}_heatmap.png"
+            image = peak_sf.image
+            extraction = extract_primary_face(image, landmarker=registry.face_landmarker)
             regions = generate_gradcam_artifacts(
-                peak_sf.image,
-                full_frame_extraction(peak_sf.image, peak_sf.extraction),
+                image,
+                full_frame_extraction(image, extraction),
                 registry.image_model,
                 registry.device,
                 hm_path,
@@ -178,7 +203,7 @@ def analyze_video_frames(
         score=agg_score,
         frames=frame_entries,
         peak_frame=peak_entry.index,
-        face_box=list(peak_sf.extraction.face_box) if peak_sf.extraction.face_box else None,
+        face_box=list(peak_sf.face_box) if peak_sf.face_box else None,
         regions=regions,
         detectors=visual.detectors,
         heatmap_note=note,

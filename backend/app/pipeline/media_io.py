@@ -1,8 +1,10 @@
 import hashlib
+import io
 import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import av
 import filetype
@@ -157,15 +159,37 @@ def ingest_bytes(
     settings: Settings,
     source_url: str | None = None,
 ) -> PreparedMedia:
-    media_type, mime, canonical_ext = detect_mime_from_bytes(data, filename=filename)
-    enforce_size_limit(media_type, len(data), settings)
+    return ingest_stream(scan_id, io.BytesIO(data), filename, settings, source_url)
 
-    sha256 = hashlib.sha256(data).hexdigest()
+
+def ingest_stream(
+    scan_id: str,
+    stream: BinaryIO,
+    filename: str,
+    settings: Settings,
+    source_url: str | None = None,
+) -> PreparedMedia:
+    # UploadFile is already spooled by Starlette. Validate before making a disk copy.
+    size = stream.seek(0, io.SEEK_END)
+    stream.seek(0)
+    if not size:
+        raise AppError(
+            code="empty_file",
+            message="Uploaded media is empty.",
+            hint="Choose a non-empty media file or link.",
+            status_code=400,
+        )
+    media_type, mime, canonical_ext = detect_mime_from_bytes(stream.read(4096), filename)
+    enforce_size_limit(media_type, size, settings)
+    stream.seek(0)
+    digest = hashlib.sha256()
     scan_dir = settings.scans_dir / scan_id
     scan_dir.mkdir(parents=True, exist_ok=True)
-
     original_path = scan_dir / f"original{canonical_ext}"
-    original_path.write_bytes(data)
+    with original_path.open("wb") as output:
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+            output.write(chunk)
 
     duration_s, width, height = probe_media_dimensions(original_path, media_type)
 
@@ -193,8 +217,8 @@ def ingest_bytes(
         filename=Path(filename).name or f"upload{canonical_ext}",
         source_url=source_url,
         mime=mime,
-        size_bytes=len(data),
-        sha256=sha256,
+        size_bytes=size,
+        sha256=digest.hexdigest(),
         duration_s=duration_s,
         width=width,
         height=height,

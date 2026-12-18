@@ -1,3 +1,5 @@
+import asyncio
+import io
 import shutil
 
 from fastapi import APIRouter, File, Request, UploadFile
@@ -6,7 +8,7 @@ from ulid import ULID
 
 from app.db.repository import utc_now_iso
 from app.errors import AppError
-from app.pipeline.media_io import ingest_bytes
+from app.pipeline.media_io import ingest_stream
 from app.pipeline.orchestrator import ScanJob
 from app.pipeline.url_ingest import download_remote_media
 from app.schemas import ScanCreateResponse, ScanReport, StageEvent, UrlAnalyzeRequest
@@ -25,7 +27,6 @@ async def create_scan(
 
     source_url: str | None = None
     filename = "upload"
-    data: bytes
 
     content_type = (request.headers.get("content-type") or "").lower()
     if "application/json" in content_type:
@@ -33,9 +34,10 @@ async def create_scan(
         req = UrlAnalyzeRequest.model_validate(raw_json)
         source_url = req.url.strip()
         data, filename = await download_remote_media(source_url, settings)
+        stream = io.BytesIO(data)
     elif file is not None:
         filename = file.filename or "upload"
-        data = await file.read()
+        stream = file.file
     else:
         raise AppError(
             code="missing_input",
@@ -44,21 +46,14 @@ async def create_scan(
             status_code=400,
         )
 
-    if not data:
-        raise AppError(
-            code="empty_file",
-            message="Uploaded media is empty.",
-            hint="Choose a non-empty media file or link.",
-            status_code=400,
-        )
-
     scan_id = str(ULID())
     case_number = await repo.next_case_number()
     created_at = utc_now_iso()
 
-    prepared = ingest_bytes(
+    prepared = await asyncio.to_thread(
+        ingest_stream,
         scan_id=scan_id,
-        data=data,
+        stream=stream,
         filename=filename,
         settings=settings,
         source_url=source_url,

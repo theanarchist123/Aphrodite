@@ -66,3 +66,65 @@ def test_video_analyze_end_to_end_without_audio(tmp_path):
         assert report["voice"]["status"] == "unavailable"
         assert client.get(f"/media/{scan_id}/frame/0").status_code == 200
         assert client.get(f"/media/{scan_id}/frame/0/thumb").status_code == 200
+
+
+def test_studio_video_bounds_frames_and_inference(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.pipeline.video_pipeline import analyze_video_frames
+
+    mp4 = tmp_path / "wide.mp4"
+    writer = cv2.VideoWriter(str(mp4), cv2.VideoWriter_fourcc(*"mp4v"), 1, (1920, 1080))
+    for i in range(10):
+        writer.write(np.full((1080, 1920, 3), i * 20, dtype=np.uint8))
+    writer.release()
+
+    frames = sample_video_frames(mp4, tmp_path / "frames", disk_backed=True)
+    assert len(frames) == 10
+    assert all(frame.original is None for frame in frames)
+    assert frames[0].image.size == (960, 540)
+    calls = []
+
+    def score(model, images, device):
+        assert len(images) == 1
+        calls.append(images[0].getpixel((0, 0))[0])
+        return [len(calls) / 100]
+
+    picks = []
+
+    def synthetic(model, processor, images, device):
+        assert len(images) == 1
+        picks.append(images[0].getpixel((0, 0))[0])
+        return [0.0]
+
+    monkeypatch.setattr("app.detectors.visual.score_image_batch", score)
+    monkeypatch.setattr("app.detectors.visual.score_synthetic_batch", synthetic)
+    registry = SimpleNamespace(
+        image_model=object(), synthetic_model=object(), synthetic_processor=None, device="cpu"
+    )
+    report = analyze_video_frames(frames, tmp_path, registry)
+    assert len(calls) == 10
+    assert picks == [calls[i] for i in (0, 1, 3, 4, 5, 6, 8, 9)]
+    assert report.peak_frame == 9
+    assert len(report.frames) == 10
+
+
+def test_ingest_stream_uses_bounded_reads(tmp_path):
+    import hashlib
+    import io
+
+    from app.pipeline.media_io import ingest_stream
+
+    class CheckedStream(io.BytesIO):
+        def read(self, size=-1):
+            assert 0 < size <= 1024 * 1024
+            return super().read(size)
+
+    mp4 = tmp_path / "clip.mp4"
+    _make_silent_mp4(mp4)
+    data = mp4.read_bytes() + bytes(2 * 1024 * 1024)
+    settings = Settings(_env_file=None, yaml_config={"scans_dir": str(tmp_path)})
+    prepared = ingest_stream("test", CheckedStream(data), mp4.name, settings)
+    assert prepared.original_path.read_bytes() == data
+    assert prepared.info.sha256 == hashlib.sha256(data).hexdigest()
+    assert prepared.info.size_bytes == len(data)

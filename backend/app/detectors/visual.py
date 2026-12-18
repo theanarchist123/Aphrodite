@@ -4,7 +4,10 @@ Both score the full frame. On labelled samples, cropping to the face made the Ef
 model miss fakes (17/20 correct when cropped, 20/20 on the full frame).
 """
 
+from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from PIL import Image, ImageOps
 
@@ -42,8 +45,12 @@ def full_frame_extraction(image: Image.Image, extraction: FaceExtraction) -> Fac
     return replace(extraction, crop_image=fixed, crop_box=(0, 0, fixed.width, fixed.height))
 
 
+def _open_image(source: Image.Image | Path):
+    return Image.open(source) if isinstance(source, Path) else nullcontext(source)
+
+
 def score_visual(
-    images: list[Image.Image],
+    images: Sequence[Image.Image | Path],
     registry: ModelRegistry,
     synthetic_threshold: float,
 ) -> VisualScores:
@@ -53,7 +60,12 @@ def score_visual(
     aggregates: list[float] = []
 
     if images and registry.image_model is not None:
-        deepfake_scores = score_image_batch(registry.image_model, images, registry.device)
+        # Open only the current video frame. Keep aggregation across the entire clip.
+        for source in images:
+            with _open_image(source) as img:
+                deepfake_scores.extend(
+                    score_image_batch(registry.image_model, [img], registry.device)
+                )
         aggregate = top_third_mean(deepfake_scores)
         aggregates.append(aggregate)
         frame_scores = list(deepfake_scores)
@@ -70,12 +82,18 @@ def score_visual(
 
     if images and registry.synthetic_model is not None:
         picks = _evenly_spaced(len(images), MAX_SYNTHETIC_FRAMES)
-        raw = score_synthetic_batch(
-            registry.synthetic_model,
-            registry.synthetic_processor,
-            [images[i] for i in picks],
-            registry.device,
-        )
+        raw: list[float] = []
+        for i in picks:
+            source = images[i]
+            with _open_image(source) as img:
+                raw.extend(
+                    score_synthetic_batch(
+                        registry.synthetic_model,
+                        registry.synthetic_processor,
+                        [img],
+                        registry.device,
+                    )
+                )
         calibrated = [calibrate(r, synthetic_threshold) for r in raw]
         for i, value in zip(picks, calibrated, strict=True):
             frame_scores[i] = max(frame_scores[i], value)

@@ -14,7 +14,22 @@ from app.main import create_app
 from app.settings import Settings
 
 
-def test_render_video_with_audio_completes_without_whisper(tmp_path, monkeypatch):
+@pytest.mark.parametrize("bundled", [False, True])
+def test_render_video_with_audio_completes_without_whisper(tmp_path, monkeypatch, bundled):
+    monkeypatch.delenv("COMPACT_DETECTOR_DIR", raising=False)
+    if bundled:
+        monkeypatch.setenv("COMPACT_DETECTOR_DIR", str(tmp_path))
+        for model in ("visual", "voice"):
+            (tmp_path / f"{model}.onnx").touch()
+
+        def run(_, inputs):
+            if "pixel_values" in inputs:
+                assert inputs["pixel_values"].shape == (1, 3, 224, 224)
+                return [np.array([[0.0, 2.0]])]
+            assert inputs["input_values"].shape[0] == 1
+            return [np.array([[2.0, 0.0]])]
+
+        monkeypatch.setattr("app.detectors.compact._session", lambda path: Mock(run=run))
     monkeypatch.setenv("RENDER", "true")
     local = Mock(side_effect=AssertionError("unexpected Whisper load"))
     monkeypatch.setattr(transcription, "_get_whisper_model", local)
@@ -64,6 +79,13 @@ def test_render_video_with_audio_completes_without_whisper(tmp_path, monkeypatch
                 time.sleep(0.05)
             assert report["status"] == "complete", report
             assert "disabled" in report["transcript"]["reason"]
+            if bundled:
+                assert client.get("/").json()["detector_backend"] == "onnx"
+                assert report["face"]["frames"][0]["score"] == 0.8808
+                assert report["voice"]["score"] == 0.1192
+                assert report["face"]["detectors"][0]["flagged"]
+                assert report["fusion"]["tier"] in ("HIGH", "CRITICAL")
+                continue
             assert report["voice"]["score"] is None
             assert report["face"]["frames"][0]["score"] is None
             assert report["verdict"]["headline"] == "Inconclusive"

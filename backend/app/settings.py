@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     # Compute & Concurrency
     device: str = "cpu"
     scan_concurrency: int = 1
+    compact_detector_dir: Path | None = None
     retain_days: int = 30
     load_models_on_startup: bool = True
 

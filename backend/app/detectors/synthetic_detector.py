@@ -8,11 +8,10 @@ flagged when either one fires.
 from pathlib import Path
 from typing import Any
 
-import torch
 from PIL import Image, ImageOps
 
 
-def load_synthetic_model(model_dir: Path, device: torch.device) -> tuple[Any, Any]:
+def load_synthetic_model(model_dir: Path, device: Any) -> tuple[Any, Any]:
     from transformers import AutoImageProcessor, AutoModelForImageClassification
 
     processor = AutoImageProcessor.from_pretrained(str(model_dir), local_files_only=True)
@@ -28,10 +27,12 @@ def score_synthetic_batch(
     model: Any,
     processor: Any,
     images: list[Image.Image],
-    device: torch.device,
+    device: Any,
     batch_size: int = 4,
 ) -> list[float]:
     """Raw probability of the 'artificial' class for each image."""
+    import torch
+
     labels = {str(name).lower(): int(idx) for idx, name in model.config.id2label.items()}
     fake_index = labels["artificial"]
     scores: list[float] = []

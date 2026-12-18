@@ -14,7 +14,6 @@ from app.detectors.audio_detection import (
 from app.detectors.faces import FaceExtraction, extract_primary_face
 from app.detectors.visual import full_frame_extraction, heatmap_note, score_visual
 from app.forensics.exif_forensics import analyze_av_metadata, analyze_image_metadata
-from app.forensics.gradcam import generate_gradcam_artifacts
 from app.forensics.scam_detector import detect_scam_patterns
 from app.forensics.transcription import transcribe_audio_file
 from app.llm.llm_verdict import generate_forensic_verdict
@@ -351,7 +350,9 @@ class ScanWorker:
             logger.info("Scan %s finished visual analysis", job.scan_id)
 
         if job.media.type in ("audio", "video"):
-            if audio_wav_path is not None and self.registry.audio_model is not None:
+            if audio_wav_path is not None and self.registry.compact is not None:
+                voice = self.registry.compact.audio(audio_wav_path)
+            elif audio_wav_path is not None and self.registry.audio_model is not None:
                 labels = self.settings.audio_labels
                 voice = score_audio_windows(
                     wav_path=audio_wav_path,
@@ -396,6 +397,8 @@ class ScanWorker:
                 and face.heatmap_note is None
             ):
                 try:
+                    from app.forensics.gradcam import generate_gradcam_artifacts
+
                     with Image.open(job.original_path) as img:
                         regions = generate_gradcam_artifacts(
                             img,

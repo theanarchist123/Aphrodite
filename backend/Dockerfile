@@ -1,3 +1,8 @@
+FROM python:3.11-slim AS detectors
+WORKDIR /app
+COPY scripts/bundle_detectors.py scripts/
+RUN python scripts/bundle_detectors.py
+
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -27,6 +32,9 @@ RUN pip install --no-cache-dir --upgrade pip \
   "uvicorn[standard]" \
   && pip install --no-cache-dir --no-deps facenet-pytorch
 
+COPY --from=detectors /app/models/compact /opt/compact
+ENV COMPACT_DETECTOR_DIR=/opt/compact MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 OPENBLAS_NUM_THREADS=1
+RUN python -c "import onnxruntime as ort; [ort.InferenceSession('/opt/compact/'+name+'.onnx', providers=['CPUExecutionProvider']).get_inputs() for name in ('visual','voice')]"
 COPY app ./app
 COPY config.yaml ./config.yaml
 COPY scam_patterns.yaml ./scam_patterns.yaml

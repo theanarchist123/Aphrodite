@@ -5,7 +5,6 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from app.detectors.audio_detection import predict_audio
-from app.detectors.image_detection import detect_image_deepfake
 from app.settings import get_settings
 
 router = APIRouter(tags=["legacy"])
@@ -69,6 +68,8 @@ async def image_detect(request: Request, file: UploadFile = File(...)):
 
     with file_path.open("wb") as f:
         f.write(await file.read())
+
+    from app.detectors.image_detection import detect_image_deepfake
 
     result = detect_image_deepfake(
         image_path=file_path,

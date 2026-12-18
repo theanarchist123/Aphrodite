@@ -16,3 +16,4 @@ wheels/
 
 
 backend/app/gradio_app.py
+/models/compact/

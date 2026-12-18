@@ -10,9 +10,7 @@ from PIL import Image
 
 from app.detectors.audio_detection import resolve_ffmpeg
 from app.detectors.faces import extract_primary_face
-from app.detectors.image_detection import score_image_batch
 from app.detectors.visual import full_frame_extraction, heatmap_note, score_visual
-from app.forensics.gradcam import generate_gradcam_artifacts
 from app.registry import ModelRegistry
 from app.schemas import FaceReport, FrameScore, RegionScore
 
@@ -182,6 +180,8 @@ def analyze_video_frames(
     regions: list[RegionScore] = []
     if registry.image_model is not None and note is None:
         try:
+            from app.forensics.gradcam import generate_gradcam_artifacts
+
             # Explain the frame the deepfake examiner itself scored highest
             cam_pos = max(
                 range(len(sampled)), key=lambda i: visual.deepfake_frame_scores[i]
@@ -226,6 +226,9 @@ def ensure_frame_heatmap_cached(
     frame_jpg = frames_dir / f"frame_{frame_index:03d}.jpg"
     if not frame_jpg.exists() or registry.image_model is None:
         return None
+
+    from app.detectors.image_detection import score_image_batch
+    from app.forensics.gradcam import generate_gradcam_artifacts
 
     with Image.open(frame_jpg) as img:
         if score_image_batch(registry.image_model, [img], registry.device)[0] < 0.5:

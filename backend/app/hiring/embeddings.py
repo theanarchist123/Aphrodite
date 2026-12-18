@@ -7,7 +7,6 @@ from typing import Any
 import cv2
 import numpy as np
 import soundfile as sf
-import torch
 from PIL import Image, ImageOps
 
 from app.detectors.faces import extract_primary_face
@@ -83,10 +82,12 @@ def _count_faces_and_frontal(
 
 
 def _embed_face_crop_batch(
-    crops: list[Image.Image], embedder: Any, device: torch.device
+    crops: list[Image.Image], embedder: Any, device: Any
 ) -> list[np.ndarray]:
     if not crops or embedder is None:
         return []
+    import torch
+
     tensors: list[torch.Tensor] = []
     for crop in crops:
         resized = crop.convert("RGB").resize((160, 160), Image.Resampling.BILINEAR)
@@ -111,7 +112,7 @@ class FaceEmbeddingResult:
 def extract_face_embedding(
     images: list[Image.Image],
     embedder: Any,
-    device: torch.device,
+    device: Any,
     landmarker: Any | None = None,
     min_face_width_px: int = 80,
     min_blur_variance: float = 40.0,
@@ -309,6 +310,8 @@ def extract_voice_embedding(
                 reason="embedder_not_loaded",
             ),
         )
+
+    import torch
 
     win_vecs: list[np.ndarray] = []
     for _, _, seg in voiced_windows:

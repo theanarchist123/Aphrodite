@@ -2,10 +2,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-import torch
-from transformers import Wav2Vec2ForSequenceClassification, Wav2Vec2Processor
-
-from app.detectors.image_detection import EfficientNetV2
+from app.detectors.compact import CompactDetectors
 from app.detectors.synthetic_detector import load_synthetic_model
 from app.settings import Settings
 
@@ -14,10 +11,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ModelRegistry:
-    device: torch.device
-    image_model: EfficientNetV2 | None = None
-    audio_model: Wav2Vec2ForSequenceClassification | None = None
-    audio_processor: Wav2Vec2Processor | None = None
+    device: Any
+    image_model: Any = None
+    audio_model: Any = None
+    compact: CompactDetectors | None = None
+    audio_processor: Any = None
     whisper_model: Any = None
     face_landmarker: Any = None
     synthetic_model: Any = None
@@ -28,8 +26,9 @@ class ModelRegistry:
 
     def status(self) -> dict[str, bool]:
         return {
-            "image": self.image_model is not None,
-            "audio": self.audio_model is not None and self.audio_processor is not None,
+            "image": self.compact is not None or self.image_model is not None,
+            "audio": self.compact is not None
+            or (self.audio_model is not None and self.audio_processor is not None),
             "whisper": self.whisper_model is not None,
             "face_landmarker": self.face_landmarker is not None,
             "synthetic": self.synthetic_model is not None,
@@ -63,9 +62,7 @@ class ModelRegistry:
     def load_face_landmarker(self, settings: Settings) -> None:
         task_path = settings.face_landmarker_path
         if not task_path.exists():
-            self.load_errors["face_landmarker"] = (
-                f"FaceLandmarker asset not found at {task_path}"
-            )
+            self.load_errors["face_landmarker"] = f"FaceLandmarker asset not found at {task_path}"
             return
         try:
             from mediapipe.tasks import python as mp_python
@@ -85,6 +82,10 @@ class ModelRegistry:
         if not img_path.exists():
             self.load_errors["image"] = f"Image model weights not found at {img_path}"
             return
+        import torch
+
+        from app.detectors.image_detection import EfficientNetV2
+
         model = EfficientNetV2()
         try:
             state = torch.load(img_path, map_location=self.device, weights_only=True)
@@ -100,6 +101,8 @@ class ModelRegistry:
         if not aud_path.exists():
             self.load_errors["audio"] = f"Audio model directory not found at {aud_path}"
             return
+        from transformers import Wav2Vec2ForSequenceClassification, Wav2Vec2Processor
+
         self.audio_processor = Wav2Vec2Processor.from_pretrained(str(aud_path))
         model = Wav2Vec2ForSequenceClassification.from_pretrained(str(aud_path))
         model.to(self.device)
@@ -147,6 +150,16 @@ class ModelRegistry:
 
 
 def create_registry(settings: Settings) -> ModelRegistry:
+    if (
+        settings.compact_detector_dir
+        and settings.load_models_on_startup
+        and (settings.render or not settings.image_model_path.is_file())
+    ):
+        logger.info("Using bundled ONNX video and voice detectors")
+        return ModelRegistry(device="cpu", compact=CompactDetectors(settings.compact_detector_dir))
+
+    import torch
+
     if settings.device.lower() == "cuda" and torch.cuda.is_available():
         device = torch.device("cuda")
     else:

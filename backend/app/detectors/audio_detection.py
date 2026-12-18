@@ -8,7 +8,6 @@ from typing import Any
 
 import numpy as np
 import soundfile as sf
-import torch
 
 from app.schemas import VoiceReport, VoiceWindow
 
@@ -142,7 +141,7 @@ def score_audio_windows(
     wav_path: Path,
     model: Any,
     processor: Any,
-    device: torch.device | None = None,
+    device: Any | None = None,
     real_index: int = 0,
     fake_index: int = 1,
 ) -> VoiceReport:
@@ -173,6 +172,8 @@ def score_audio_windows(
     if device is not None:
         inputs = {k: v.to(device) for k, v in inputs.items()}
 
+    import torch
+
     model.eval()
     with torch.no_grad():
         outputs = model(**inputs)
@@ -198,7 +199,7 @@ def predict_audio(
     model: Any,
     processor: Any,
     dest_dir: Path | None = None,
-    device: torch.device | None = None,
+    device: Any | None = None,
     real_index: int = 0,
     fake_index: int = 1,
 ) -> dict[str, Any]:
@@ -211,6 +212,8 @@ def predict_audio(
     inputs = processor(norm, sampling_rate=16000, return_tensors="pt", padding=True)
     if device is not None:
         inputs = {k: v.to(device) for k, v in inputs.items()}
+
+    import torch
 
     model.eval()
     with torch.no_grad():

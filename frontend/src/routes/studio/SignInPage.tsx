@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+/// <reference types="vite/client" />
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ApiClientError } from '@/lib/api'
 import { Pearl } from '@/components/brand/Pearl'
 import { ProofGlyph } from '@/components/studio/ProofGlyph'
 import { Panel } from '@/components/ui/Panel'
@@ -15,8 +17,6 @@ export function SignInPage() {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [workspaceName, setWorkspaceName] = useState('')
-  const [token, setToken] = useState(urlTok)
-  const verifiedTokenRef = useRef<string>('')
   const [devInbox, setDevInbox] = useState<
     Array<{ id: string; to_email: string; subject: string; link_url?: string | null; created_at: string }>
   >([])
@@ -25,6 +25,7 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
 
   async function handleVerify(rawToken: string) {
+    if (busy) return
     setBusy(true)
     setErr(null)
     try {
@@ -32,25 +33,22 @@ export function SignInPage() {
       completeSignIn(me)
       navigate('/studio', { replace: true })
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Invalid or expired link.')
+      if (error instanceof ApiClientError && error.status === 401) {
+        setErr(error.message)
+        navigate('/studio/signin', { replace: true })
+      } else {
+        setErr('We could not confirm your sign-in. Check your connection and try again.')
+      }
     } finally {
       setBusy(false)
     }
   }
 
   useEffect(() => {
+    if (urlTok || !import.meta.env.DEV) return
     void fetchDevInbox()
       .then(setDevInbox)
       .catch(() => undefined)
-  }, [])
-
-  useEffect(() => {
-    if (urlTok && verifiedTokenRef.current !== urlTok) {
-      verifiedTokenRef.current = urlTok
-      setToken(urlTok)
-      void handleVerify(urlTok)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlTok])
 
   async function onRequestLink(e: FormEvent) {
@@ -66,15 +64,12 @@ export function SignInPage() {
         workspace_name: workspaceName.trim() || undefined,
       })
       if (res.dev_token) {
-        setToken(res.dev_token)
-        verifiedTokenRef.current = res.dev_token
         setMsg('Dev magic link generated — signing you into Studio…')
         await handleVerify(res.dev_token)
         return
       }
       setMsg('Sign-in link sent to your inbox.')
-      const inbox = await fetchDevInbox().catch(() => [])
-      setDevInbox(inbox)
+      if (import.meta.env.DEV) setDevInbox(await fetchDevInbox().catch(() => []))
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'Unable to send magic link.')
     } finally {
@@ -104,57 +99,69 @@ export function SignInPage() {
       </div>
 
       <div className="w-full max-w-md flex flex-col gap-4">
-        <Panel title="Email Magic Link">
-          <form onSubmit={onRequestLink} className="flex flex-col gap-3">
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="priya@company.com"
-              className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3.5 py-2.5 text-sm text-[var(--ink)]"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name (first time)"
-                className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-xs text-[var(--ink)]"
-              />
-              <input
-                type="text"
-                value={workspaceName}
-                onChange={(e) => setWorkspaceName(e.target.value)}
-                placeholder="Company (first time)"
-                className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-xs text-[var(--ink)]"
-              />
-            </div>
-
-            {msg && <div className="text-xs font-mono text-[var(--low)]">{msg}</div>}
-            {err && <div className="text-xs font-mono text-[var(--crit)]">{err}</div>}
-
-            <button type="submit" disabled={busy} className="aph-btn primary">
-              {busy ? 'Sending...' : 'Send Sign-In Link'}
+        {urlTok ? (
+          <Panel title="Confirm sign-in">
+            <p className="mb-4 text-sm text-[var(--ink-2)]">
+              Continue with the account that received this email. The link works once for 30 minutes.
+            </p>
+            {err && <p role="alert" className="mb-3 text-sm text-[var(--crit)]">{err}</p>}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleVerify(urlTok)}
+              className="aph-btn primary w-full"
+            >
+              {busy ? 'Signing in…' : 'Continue to Studio'}
             </button>
-          </form>
-
-          {token && (
-            <div className="mt-4 pt-4 border-t border-[var(--line)] flex flex-col gap-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
-                Dev Link Ready
+            <button
+              type="button"
+              disabled={busy}
+              className="aph-btn mt-2 w-full"
+              onClick={() => {
+                setErr(null)
+                navigate('/studio/signin', { replace: true })
+              }}
+            >
+              Use another email
+            </button>
+          </Panel>
+        ) : (
+          <Panel title="Email Magic Link">
+            <form onSubmit={onRequestLink} className="flex flex-col gap-3">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="priya@company.com"
+                className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3.5 py-2.5 text-sm text-[var(--ink)]"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your name (first time)"
+                  className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-xs text-[var(--ink)]"
+                />
+                <input
+                  type="text"
+                  value={workspaceName}
+                  onChange={(e) => setWorkspaceName(e.target.value)}
+                  placeholder="Company (first time)"
+                  className="rounded-xl border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-xs text-[var(--ink)]"
+                />
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleVerify(token)}
-                className="aph-btn primary text-xs"
-              >
-                Verify & Enter Studio
+
+              {msg && <div className="text-xs font-mono text-[var(--low)]">{msg}</div>}
+              {err && <div role="alert" className="text-xs font-mono text-[var(--crit)]">{err}</div>}
+
+              <button type="submit" disabled={busy} className="aph-btn primary">
+                {busy ? 'Sending...' : 'Send Sign-In Link'}
               </button>
-            </div>
-          )}
-        </Panel>
+            </form>
+          </Panel>
+        )}
 
         <Panel>
           <div className="flex items-center justify-between gap-3">

@@ -1,10 +1,36 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SignInPage } from '@/routes/studio/SignInPage'
 import { FourPearlRow, ProofGlyph } from '@/components/studio/ProofGlyph'
 import { StudioAuthProvider } from '@/lib/studio-auth'
 import { ThemeProvider } from '@/lib/theme'
 import { LandingPage } from '@/routes/public/LandingPage'
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('waits for confirmation before redeeming an emailed link and opens Studio', async () => {
+  const api = vi.fn(async (url: string) => url.endsWith('/auth/verify')
+    ? Response.json({ user: { email: 'other@example.com' }, role: 'owner' })
+    : new Response(null, { status: 401 }))
+  vi.stubGlobal('fetch', api)
+  render(
+    <StudioAuthProvider>
+      <MemoryRouter initialEntries={['/studio/signin?token=test-link']}>
+        <Routes>
+          <Route path="/studio/signin" element={<SignInPage />} />
+          <Route path="/studio" element={<p>Studio opened</p>} />
+        </Routes>
+      </MemoryRouter>
+    </StudioAuthProvider>,
+  )
+  const button = await screen.findByRole('button', { name: 'Continue to Studio' })
+  expect(api.mock.calls.filter(([url]) => url.endsWith('/auth/verify'))).toHaveLength(0)
+  expect(screen.queryByText(/dev link ready/i)).toBeNull()
+  fireEvent.click(button)
+  expect(await screen.findByText('Studio opened')).toBeInTheDocument()
+  expect(api.mock.calls.filter(([url]) => url.endsWith('/auth/verify'))).toHaveLength(1)
+})
 
 describe('Master Plan P0 Foundations UI', () => {
   it('renders all six proof states cleanly with accessible labels', () => {

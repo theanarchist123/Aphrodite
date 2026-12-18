@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import secrets
+
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.errors import AppError
@@ -52,7 +54,7 @@ async def request_magic_link(request: Request, body: MagicLinkRequest):
             email=email, name=body.name, workspace_name=body.workspace_name
         )
 
-    raw_token = generate_token(24)
+    raw_token = secrets.token_hex(24)
     await studio_repo.create_magic_link(email, raw_token)
     verify_url = f"/studio/signin?token={raw_token}"
 
@@ -60,7 +62,7 @@ async def request_magic_link(request: Request, body: MagicLinkRequest):
         to_email=email,
         subject="Sign in to Aphrodite Studio",
         body_text=(
-            "Click or paste this one-time sign-in link (valid for 30 minutes). "
+            "Open this one-time link, then select Continue to Studio within 30 minutes. "
             "Never forward this link."
         ),
         link_url=verify_url,
@@ -79,18 +81,11 @@ async def verify_magic_link(request: Request, response: Response, body: VerifyTo
     studio_repo = request.app.state.studio_repo
     settings = request.app.state.settings
 
-    email = await studio_repo.consume_magic_link(body.token)
-    if not email:
-        raise AppError(
-            code="invalid_token",
-            message="This sign-in link is invalid or has expired.",
-            hint="Request a new magic link at /studio/signin.",
-            status_code=401,
-        )
-
+    link_id, email = await studio_repo.check_magic_link(body.token)
     user, workspace, role = await studio_repo.ensure_default_workspace_for_user(email=email)
     session_token = generate_token(32)
     await studio_repo.create_session(
+        link_id=link_id,
         user_id=user.id,
         workspace_id=workspace.id,
         raw_token=session_token,

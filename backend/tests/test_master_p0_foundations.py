@@ -45,6 +45,9 @@ def test_magic_link_auth_rbac_and_legacy_migration(tmp_path):
         # Token reuse blocked
         reuse = client.post("/auth/verify", json={"token": tok})
         assert reuse.status_code == 401
+        assert reuse.json()["error"]["code"] == "link_used"
+        unknown = client.post("/auth/verify", json={"token": "unknown"})
+        assert unknown.json()["error"]["code"] == "invalid_token"
 
         # Owner can add an interviewer member
         add_m = client.post(

@@ -8,6 +8,7 @@ import aiosqlite
 from ulid import ULID
 
 from app.db.repository import utc_now_iso
+from app.errors import AppError
 from app.settings import Settings
 from app.studio.schemas import (
     AuditEventOut,
@@ -235,44 +236,59 @@ class StudioRepository:
         )
         await self.conn.commit()
 
-    async def consume_magic_link(self, raw_token: str) -> str | None:
-        th = hash_token(raw_token.strip())
+    async def check_magic_link(self, raw_token: str) -> tuple[str, str]:
         row = await (
             await self.conn.execute(
-                "SELECT * FROM magic_links WHERE token_hash = ?", (th,)
+                "SELECT id, email, used_at, expires_at FROM magic_links WHERE token_hash = ?",
+                (hash_token(raw_token.strip()),),
             )
         ).fetchone()
-        if not row or row["used_at"] is not None:
-            return None
-        now_iso = utc_now_iso()
-        if str(row["expires_at"]) < now_iso:
-            return None
-        await self.conn.execute(
-            "UPDATE magic_links SET used_at = ? WHERE id = ?", (now_iso, row["id"])
-        )
-        await self.conn.commit()
-        return str(row["email"])
+        if not row:
+            raise AppError(
+                "invalid_token", "We couldn't recognize this link. Request a new sign-in email.",
+                status_code=401,
+            )
+        if row["used_at"] is not None:
+            raise AppError(
+                "link_used", "This link was already used. Request a new link to sign in again.",
+                status_code=401,
+            )
+        if row["expires_at"] <= utc_now_iso():
+            raise AppError(
+                "link_expired", "This link expired after 30 minutes. Request a new sign-in email.",
+                status_code=401,
+            )
+        return row["id"], row["email"]
 
     async def create_session(
-        self, *, user_id: str, workspace_id: str, raw_token: str, ttl_hours: int
+        self, *, link_id: str, user_id: str, workspace_id: str, raw_token: str, ttl_hours: int
     ) -> str:
         now = datetime.now(UTC).replace(microsecond=0)
         exp = (now + timedelta(hours=ttl_hours)).isoformat().replace("+00:00", "Z")
-        await self.conn.execute(
-            """
-            INSERT INTO sessions (id, user_id, workspace_id, token_hash, expires_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (
-                str(ULID()),
-                user_id,
-                workspace_id,
-                hash_token(raw_token),
-                exp,
-                now.isoformat().replace("+00:00", "Z"),
-            ),
-        )
-        await self.conn.commit()
+        # Claim once and commit with the session, even if two browsers submit together.
+        stamp = now.isoformat().replace("+00:00", "Z")
+        try:
+            claim = await self.conn.execute(
+                "UPDATE magic_links SET used_at = ? "
+                "WHERE id = ? AND used_at IS NULL AND expires_at > ?",
+                (stamp, link_id, stamp),
+            )
+            if claim.rowcount != 1:
+                raise AppError(
+                    "link_unavailable", "This link is no longer available. Request another link.",
+                    status_code=401,
+                )
+            await self.conn.execute(
+                """
+                INSERT INTO sessions (id, user_id, workspace_id, token_hash, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (str(ULID()), user_id, workspace_id, hash_token(raw_token), exp, stamp),
+            )
+            await self.conn.commit()
+        except BaseException:
+            await self.conn.rollback()
+            raise
         return exp
 
     async def get_session_context(
